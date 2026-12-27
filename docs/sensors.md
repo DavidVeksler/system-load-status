@@ -1,4 +1,4 @@
-# Sensor sources
+# Sensor sources: CPU, GPU, temperature and network readings on Windows
 
 | Reading | Source |
 |---|---|

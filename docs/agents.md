@@ -1,4 +1,4 @@
-# Agents pane: who owns a process
+# Agents pane: tracking CPU, GPU and RAM per AI coding agent
 
 Code: `src/SystemLoad/Sensors/AgentTracker.cs` (rules), `AgentEvidence.cs` (what is read), `src/SystemLoad/Ui/AgentsModel.cs` (rows).
 The pane only observes. It never stops, signals or messages an agent.

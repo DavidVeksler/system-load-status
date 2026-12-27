@@ -1,10 +1,59 @@
-# System Load
+# System Load: Windows CPU, dual-GPU and AI agent monitor
 
-A Windows load monitor built for one PC: Ryzen 9 5950X, Radeon AI PRO R9700, GeForce RTX 3060. C#, WPF, .NET 11, no NuGet packages, no elevation.
+System Load is a Windows 11 desktop app that shows CPU, AMD Radeon and NVIDIA GeForce load, VRAM, temperature and power in one window. It also totals the CPU, GPU, VRAM and RAM used by each AI coding agent, such as Claude Code, Codex, GitHub Copilot and Cursor, including the processes it started. It is written in C# and WPF on .NET 11, with no NuGet packages and no administrator rights.
 
-- CPU: load, per-thread bars by CCD, temperature, power, clock.
-- Each GPU: core load, video and copy engines, VRAM, temperatures, power, clock, fan, five-minute history.
-- Memory including commit charge, drives, physical network adapters.
-- Processes with separate load and VRAM columns for each GPU, and the script or file that python, node and ffmpeg are working on.
+![System Load on Windows 11: temperatures, Ryzen 9 5950X, Radeon AI PRO R9700 and GeForce RTX 3060 cards with load graphs and VRAM, and a table of CPU, GPU and RAM use per AI coding agent](docs/images/system-load-windows-gpu-monitor.webp)
 
-Start it with `scripts\run.ps1`. CPU temperature and power need MSI Afterburner running.
+## Features
+
+- **CPU monitor:** total load, per-thread bars grouped by CCD, temperature, package power and clock.
+- **AMD and NVIDIA GPU monitor:** core load, video and copy engines, VRAM, temperature, power, clock, fan speed and five minutes of history for each card.
+- **AI agent resource usage:** CPU, GPU, VRAM, RAM and I/O for each agent and everything it launched, with its status. Each Claude Code session has its own row.
+- **Per-process GPU usage and VRAM:** separate columns for each GPU, plus the script or file that `python`, `node` and `ffmpeg` are working on.
+- **Memory, storage and network:** physical RAM, commit charge, WSL2 and Docker memory, free space and activity for each drive, and traffic for each physical adapter.
+- **Temperatures and alerts:** CPU, liquid cooler, GPU and drive temperatures with warning limits, and an alert row for anything over its limit.
+- **Home network:** internet reachability, and UniFi access point, radio and client status.
+
+## Hardware support
+
+The app is built for one PC: Ryzen 9 5950X, Radeon AI PRO R9700, GeForce RTX 3060 and an NZXT Kraken cooler. It does not detect other hardware automatically. To adapt it, start with the names, limits and CPU layout in [`MachineProfile.cs`](src/SystemLoad/MachineProfile.cs). The Radeon and GeForce sensor code is in [`VendorGpu.cs`](src/SystemLoad/Sensors/VendorGpu.cs), and has been tested only on these two cards.
+
+## Install and run
+
+There is no prebuilt download. You need 64-bit Windows, the [.NET 11 SDK](https://dotnet.microsoft.com/download), [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows) and current AMD and NVIDIA drivers.
+
+```powershell
+git clone https://github.com/DavidVeksler/system-load-status.git
+cd system-load-status
+pwsh -File scripts/run.ps1
+```
+
+CPU temperature and power need [MSI Afterburner](https://www.msi.com/Landing/afterburner/graphics-cards) running. The Home network pane needs a UniFi controller and its own [configuration](docs/sensors.md#home-network).
+
+## Common questions
+
+### How do I see how much CPU, GPU and RAM Claude Code uses?
+
+Open the **Agents** tab. Each Claude Code session is listed with the total for its whole process tree, including background jobs that outlive the shell that started them. Work inside WSL2 or Docker is shown as one figure, because Windows cannot split it by agent.
+
+### Which other AI coding agents does it recognize?
+
+Codex, ChatGPT, GitHub Copilot, Microsoft Copilot, Cursor, Windsurf, Gemini and OpenCode. [How processes are assigned to agents](docs/agents.md) explains the rules.
+
+### Can it monitor AMD and NVIDIA GPUs at the same time?
+
+Yes. It reads the Radeon through AMD's ADL library and the GeForce through NVIDIA's NVML, both installed with the drivers. Windows performance counters supply load and VRAM per process.
+
+### Why can GPU usage differ from Task Manager?
+
+The GPU cards show core load from the driver. During testing, Windows reported the R9700's 3D engine at 100% while the card drew 4 W at 0 MHz. The per-process columns still use the Windows counters. See the [sensor findings](docs/sensors.md#findings-2026-12-27).
+
+### Does it need administrator rights or read command lines?
+
+It runs without elevation. It reads command lines to name the script or file in use, and never displays a full command line, because arguments can contain secrets.
+
+## Documentation
+
+- [Sensor sources](docs/sensors.md): the Windows API or driver library behind each reading.
+- [AI agent process tracking](docs/agents.md): attribution rules, status, limits and privacy.
+- [AGENTS.md](AGENTS.md): developer commands and project rules.
