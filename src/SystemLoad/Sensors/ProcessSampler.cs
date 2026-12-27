@@ -6,7 +6,7 @@ namespace SystemLoad.Sensors;
 /// <summary>Reads every process with one system call, including those owned by other users.</summary>
 internal sealed unsafe class ProcessSampler
 {
-    public readonly record struct Usage(int Pid, string Name, string Detail, double Cpu, double Ram, double IoBps);
+    public readonly record struct Usage(int Pid, string Name, string Detail, double Cpu, double Ram, double IoBps, int ParentPid, long Created);
     private readonly record struct Prior(long Created, long CpuTime, long Io, string Detail);
 
     private byte[] _buffer = new byte[2 << 20];
@@ -57,7 +57,7 @@ internal sealed unsafe class ProcessSampler
                     // VM memory (vmmem) is not counted as private working set.
                     var ram = name.StartsWith("vmmem", StringComparison.OrdinalIgnoreCase)
                         ? (double)info->WorkingSet : info->PrivateWorkingSet;
-                    list.Add(new(pid, name, detail, cpuPct, ram, ioBps));
+                    list.Add(new(pid, name, detail, cpuPct, ram, ioBps, (int)info->ParentPid, info->CreateTime));
                 }
                 if (info->NextEntryOffset == 0) break;
                 at += info->NextEntryOffset;

@@ -9,12 +9,16 @@ public partial class App : Application
 {
     private void OnStartup(object sender, StartupEventArgs e)
     {
-        // Diagnostics: --dump <file.json> writes one reading and exits.
-        if (e.Args is ["--dump", var dump])
+        // Diagnostics: --dump <file.json> [seconds] writes one reading and exits.
+        if (e.Args is ["--dump", var dump, ..])
         {
             using var sampler = new Sampler();
-            Thread.Sleep(1000);
-            sampler.Sample(); // warm up, so timings exclude JIT
+            // Warm up, so timings exclude JIT. A longer run shows ancestry remembered after a parent exits.
+            for (var i = 1; i < (e.Args.Length > 2 ? int.Parse(e.Args[2]) : 2); i++)
+            {
+                Thread.Sleep(1000);
+                sampler.Sample();
+            }
             Thread.Sleep(1000);
             var snapshot = sampler.Sample();
             var raw = (sampler.Vendor(0) as Adl)?.Raw().ToDictionary(x => x.Id, x => x.Value);
