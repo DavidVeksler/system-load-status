@@ -4,6 +4,8 @@
 |---|---|
 | Learn where a reading comes from, or why | [docs/sensors.md](docs/sensors.md) |
 | Change hardware, limits or alert thresholds | `src/SystemLoad/MachineProfile.cs` |
+| Change which apps the "Open in" menus launch | `src/SystemLoad/Tools.cs` |
+| Add a detail pane | a `TabItem` in `MainWindow.xaml`, with its content in a UserControl under `src/SystemLoad/Ui/` |
 | Website, content, marketing docs | N/A (local desktop tool) |
 
 ## Commands

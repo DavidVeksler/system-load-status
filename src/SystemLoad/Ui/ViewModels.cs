@@ -126,7 +126,7 @@ public sealed class MainViewModel : Observable
     /// <summary>Last launch failure. Shown with the alerts until the next launch.</summary>
     public string Notice { get; set; } = "";
 
-    public ChipCard Cpu { get; } = new(MachineProfile.CpuName, MachineProfile.CpuRole, Palette.Cpu) { Fourth = new("Threads over 90%", Palette.Cpu), Tools = Tools.Cpu };
+    public ChipCard Cpu { get; } = new(MachineProfile.CpuName, MachineProfile.CpuRole, Palette.Cpu) { Fourth = new("Busy threads", Palette.Cpu), Tools = Tools.Cpu };
     public ChipCard Radeon { get; } = Gpu(MachineProfile.Radeon, Palette.Radeon, Tools.Radeon);
     public ChipCard GeForce { get; } = Gpu(MachineProfile.GeForce, Palette.GeForce, Tools.GeForce);
     public ThreadBars Threads { get; } = new();

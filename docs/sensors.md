@@ -8,6 +8,8 @@
 | R9700 load, temperatures, power, clock, fan | ADL `ADL2_New_QueryPMLogData_Get` (`atiadlxx.dll`) |
 | RTX 3060 load, temperature, power, clock, fan | NVML (`nvml.dll`) |
 | Video and copy engines, per-process GPU load and VRAM | PDH `GPU Engine`, `GPU Process Memory`, `GPU Adapter Memory`; adapter LUIDs matched through DXGI |
+| Liquid temperature, pump speed | NZXT Kraken HID status broadcast, read-only; NZXT CAM keeps control |
+| Drive temperatures | `IOCTL_STORAGE_QUERY_PROPERTY`, every 10 s, with each drive's own limits. E: (ST3000DM003) does not answer |
 | Drives, network | PDH `LogicalDisk`, .NET `NetworkInterface` |
 
 ## Findings (2026-12-27)
