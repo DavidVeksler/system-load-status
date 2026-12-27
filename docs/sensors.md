@@ -5,6 +5,7 @@
 | CPU load per thread, process list | `NtQuerySystemInformation` |
 | CPU clock | PDH `% Processor Performance` times 3.4 GHz base |
 | CPU temperature, package power | MSI Afterburner shared memory (`MAHMSharedMemory`); ignored when older than 15 s |
+| Total power (top right) | Sum of CPU package, R9700 and RTX 3060 power. It names any chip that does not report, and excludes the rest of the PC and power supply losses |
 | R9700 load, temperatures, power, clock, fan | ADL `ADL2_New_QueryPMLogData_Get` (`atiadlxx.dll`) |
 | RTX 3060 load, temperature, power, clock, fan | NVML (`nvml.dll`) |
 | Video and copy engines, per-process GPU load and VRAM | PDH `GPU Engine`, `GPU Process Memory`, `GPU Adapter Memory`; adapter LUIDs matched through DXGI |

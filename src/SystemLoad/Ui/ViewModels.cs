@@ -153,6 +153,7 @@ public sealed class MainViewModel : Observable
     public ThreadBars Threads { get; } = new();
     public Stat Ram { get; } = new("Physical", Palette.Neutral);
     public Stat Commit { get; } = new("Committed", Palette.Neutral);
+    public Stat TotalPower { get; } = new("Total power", Palette.Neutral);
     public Stat Vm { get; } = new("WSL2 and Docker", Palette.Neutral);
     public ObservableCollection<Stat> Temperatures { get; } = [];
     public Stat[] Memory => [Ram, Commit, Vm];
@@ -193,6 +194,7 @@ public sealed class MainViewModel : Observable
         UpdateGpu(Radeon, s.Gpus[0]);
         UpdateGpu(GeForce, s.Gpus[1]);
 
+        UpdateTotalPower(s);
         UpdateTemperatures(s);
         var m = s.Memory;
         double ram = m.Used / m.Total, commit = m.Commit / m.CommitLimit;
@@ -221,6 +223,17 @@ public sealed class MainViewModel : Observable
         UpdateProcesses();
         Agents.Update(s);
         Status = $"{s.Processes.Length} processes    Up {(int)s.Uptime.TotalDays}d {s.Uptime.Hours}h {s.Uptime.Minutes}m";
+    }
+
+    /// <summary>Sums the chips that report power, and names any that do not so a partial total is not mistaken for a full one.</summary>
+    private void UpdateTotalPower(Snapshot s)
+    {
+        (string Name, double? Watts)[] parts = [("CPU", s.Cpu.Watts), .. s.Gpus.Select(g => (g.Profile.Name, g.Watts))];
+        var missing = parts.Where(p => p.Watts is null).Select(p => p.Name).ToArray();
+        var total = Fmt.Num(missing.Length == parts.Length ? null : parts.Sum(p => p.Watts ?? 0), " W");
+        TotalPower.Update(missing.Length is 0 || missing.Length == parts.Length ? total : $"{total} without {string.Join(", ", missing)}",
+            note: string.Join("\n", parts.Select(p => $"{p.Name}: {Fmt.Num(p.Watts, " W")}"))
+                + "\nExcludes the motherboard, RAM, drives, fans and power supply losses.");
     }
 
     private void UpdateTemperatures(Snapshot s)

@@ -108,6 +108,10 @@
       <ToggleButton x:Name="Pin" DockPanel.Dock="Right" Checked="OnPin" Unchecked="OnPin" ToolTip="Keep this window above others">
         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE718;" Margin="0,0,6,0"/><TextBlock Text="Keep on top" FontSize="12"/></StackPanel>
       </ToggleButton>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0" Background="Transparent" ToolTip="{Binding TotalPower.Note}">
+        <TextBlock Style="{StaticResource Muted}" Text="{Binding TotalPower.Label}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+        <TextBlock Text="{Binding TotalPower.Value}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      </StackPanel>
       <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}" Text="{Binding Status}" VerticalAlignment="Center" Margin="16,0"/>
       <ItemsControl ItemsSource="{Binding Alerts}" Focusable="False" VerticalAlignment="Center">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
