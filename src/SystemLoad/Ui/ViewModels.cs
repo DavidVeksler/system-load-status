@@ -139,6 +139,7 @@ public sealed class MainViewModel : Observable
     public ObservableCollection<NetRow> Networks { get; } = [];
     public ObservableCollection<ProcRow> Processes { get; } = [];
     public ObservableCollection<Alert> Alerts { get; } = [];
+    public HomeNetworkViewModel HomeNetwork { get; } = new();
     public string Status { get => _status; set => Set(ref _status, value); }
     public SortColumn[] Columns { get; } =
     [
@@ -191,6 +192,7 @@ public sealed class MainViewModel : Observable
             r.Link = $"{n.LinkBps / 1e6:0} Mbps link";
             r.History.Push(n.DownBps + n.UpBps);
         });
+        HomeNetwork.Refresh();
         UpdateAlerts(s, commit, ram);
         UpdateProcesses();
         Status = $"{s.Processes.Length} processes    Up {(int)s.Uptime.TotalDays}d {s.Uptime.Hours}h {s.Uptime.Minutes}m";
@@ -267,6 +269,7 @@ public sealed class MainViewModel : Observable
         Add(MachineProfile.Ram.Of(ram), $"RAM {ram:P0} used");
         Add(MachineProfile.Commit.Of(commit), $"Commit charge {commit:P0} of limit");
         foreach (var d in s.Drives) Add(MachineProfile.DiskFreeFraction.Of(d.Free / d.Total), $"{d.Letter} {Fmt.Gb(d.Free)} free");
+        alerts.AddRange(HomeNetwork.Alerts);
         if (Notice != "") alerts.Add(new(Notice, Level.Warning));
         foreach (var p in s.Problems) alerts.Add(new(p, Level.Warning));
         alerts = [.. alerts.OrderByDescending(a => a.Level)];

@@ -4,6 +4,7 @@
 |---|---|
 | Learn where a reading comes from, or why | [docs/sensors.md](docs/sensors.md) |
 | Change hardware, limits or alert thresholds | `src/SystemLoad/MachineProfile.cs` |
+| Change home network addresses, limits or poll intervals | `HomeNetworkProfile` in `src/SystemLoad/Sensors/HomeNetwork.cs` |
 | Change which apps the "Open in" menus launch | `src/SystemLoad/Tools.cs` |
 | Add a detail pane | a `TabItem` in `MainWindow.xaml`, with its content in a UserControl under `src/SystemLoad/Ui/` |
 | Website, content, marketing docs | N/A (local desktop tool) |
@@ -13,7 +14,7 @@
 - `scripts/run.ps1`: publish to `publish/` and start. Close a running copy first, because Windows locks its files.
 - `scripts/verify.ps1`: build, take one reading, compare with `nvidia-smi` and MSI Afterburner. The pre-push hook runs it (`git config core.hooksPath .githooks`).
 - `SystemLoad.exe --dump out.json`: one reading, raw Radeon sensors and per-stage timings.
-- `SystemLoad.exe --screenshot out.png 30`: render the window after 30 seconds, then exit. Look at it after any UI change.
+- `SystemLoad.exe --screenshot out.png 30 "Home network"`: render the window after 30 seconds, then exit. The tab header is optional. Look at it after any UI change.
 
 ## Rules
 

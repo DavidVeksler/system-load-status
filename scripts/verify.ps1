@@ -9,7 +9,8 @@ if ($LASTEXITCODE) { throw 'Build failed' }
 $json = Join-Path $out 'reading.json'
 Start-Process (Join-Path $out 'SystemLoad.exe') '--dump', "`"$json`"" -Wait
 $smi = (nvidia-smi --query-gpu=temperature.gpu,memory.used,power.limit --format=csv,noheader,nounits) -split ',' | ForEach-Object { [double]$_ }
-$s = (Get-Content $json -Raw | ConvertFrom-Json).snapshot
+$reading = Get-Content $json -Raw | ConvertFrom-Json
+$s = $reading.snapshot
 $radeon, $geforce = $s.Gpus
 
 $ab = @{}
@@ -39,5 +40,11 @@ if ($ab.Count) {
     Test-Near 'RAM used MB' ($s.Memory.Used / 1MB) $ab['0/145'] 4000
 }
 Test-Near 'Threads' $s.Cpu.Threads.Count 32 0
+# The controller runs in Docker and may be stopped, so its absence does not fail the build.
+$net = $reading.homeNetwork
+if ($net.Controller) {
+    $radioClients = ($net.Controller.AccessPoint.Radios | Measure-Object Clients -Sum).Sum
+    Test-Near 'Wi-Fi clients listed' @($net.Controller.Clients | Where-Object Link -ne 'Wired').Count $radioClients 3
+} else { "SKIP  Home network ($($net.ControllerError))" }
 if ($s.Problems) { $failed++; "FAIL  $($s.Problems -join '; ')" }
 if ($failed) { throw "$failed check(s) failed" }
