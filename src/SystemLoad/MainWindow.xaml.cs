@@ -93,8 +93,9 @@ public partial class MainWindow : Window
 
     private void OnSort(object sender, RoutedEventArgs e) => _model.SortBy((string)((Button)sender).Tag);
 
-    public async void CaptureThenExit(string path, int seconds)
+    public async void CaptureThenExit(string path, int seconds, string? tab)
     {
+        if (tab is not null) Panes.SelectedItem = Panes.Items.OfType<TabItem>().Single(t => (string)t.Header == tab);
         await Task.Delay(TimeSpan.FromSeconds(seconds));
         var root = (FrameworkElement)Content;
         var size = new Size(root.ActualWidth + root.Margin.Left + root.Margin.Right, root.ActualHeight + root.Margin.Top + root.Margin.Bottom);

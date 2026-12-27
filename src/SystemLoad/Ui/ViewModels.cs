@@ -96,6 +96,27 @@ public sealed class ProcRow : Observable
     public string GeForceVram { get => _geForceVram; set => Set(ref _geForceVram, value); }
     public string Ram { get => _ram; set => Set(ref _ram, value); }
     public string Io { get => _io; set => Set(ref _io, value); }
+
+    public void Show(ProcReading p)
+    {
+        Pid = p.Pid;
+        Name = p.Name;
+        Detail = p.Detail;
+        Cpu = Fmt.Pct(p.Cpu);
+        Radeon = Fmt.Pct(p.Gpu[0]);
+        RadeonVram = p.Vram[0] < 1 << 20 ? "" : Fmt.Mem(p.Vram[0]);
+        GeForce = Fmt.Pct(p.Gpu[1]);
+        GeForceVram = p.Vram[1] < 1 << 20 ? "" : Fmt.Mem(p.Vram[1]);
+        Ram = Fmt.Mem(p.Ram);
+        Io = p.IoBps < 1000 ? "" : Fmt.Rate(p.IoBps);
+    }
+
+    /// <summary>The number behind a column, for sorting.</summary>
+    public static Func<ProcReading, double> Value(string column) => column switch
+    {
+        "Radeon" => p => p.Gpu[0], "RadeonVram" => p => p.Vram[0], "GeForce" => p => p.Gpu[1],
+        "GeForceVram" => p => p.Vram[1], "Ram" => p => p.Ram, "Io" => p => p.IoBps, _ => p => p.Cpu,
+    };
 }
 
 public sealed record Alert(string Text, Level Level)
@@ -140,7 +161,10 @@ public sealed class MainViewModel : Observable
     public ObservableCollection<ProcRow> Processes { get; } = [];
     public ObservableCollection<Alert> Alerts { get; } = [];
     public string Status { get => _status; set => Set(ref _status, value); }
-    public SortColumn[] Columns { get; } =
+    public AgentsModel Agents { get; } = new();
+    public SortColumn[] Columns { get; } = NewColumns();
+
+    public static SortColumn[] NewColumns() =>
     [
         new("Cpu", "CPU", Palette.Cpu), new("Radeon", "R9700", Palette.Radeon, EngineTip), new("RadeonVram", "VRAM", Palette.Radeon),
         new("GeForce", "RTX 3060", Palette.GeForce, EngineTip), new("GeForceVram", "VRAM", Palette.GeForce), new("Ram", "RAM", null), new("Io", "I/O", null),
@@ -193,6 +217,7 @@ public sealed class MainViewModel : Observable
         });
         UpdateAlerts(s, commit, ram);
         UpdateProcesses();
+        Agents.Update(s);
         Status = $"{s.Processes.Length} processes    Up {(int)s.Uptime.TotalDays}d {s.Uptime.Hours}h {s.Uptime.Minutes}m";
     }
 
@@ -284,28 +309,10 @@ public sealed class MainViewModel : Observable
                 g.Count() > 1 ? $"{g.Count()} processes" : g.First().Detail, g.Sum(p => p.Cpu),
                 [Math.Min(100, g.Sum(p => p.Gpu[0])), Math.Min(100, g.Sum(p => p.Gpu[1]))],
                 [g.Sum(p => p.Vram[0]), g.Sum(p => p.Vram[1])], g.Sum(p => p.Ram), g.Sum(p => p.IoBps)));
-        Func<ProcReading, double> key = _sort switch
-        {
-            "Radeon" => p => p.Gpu[0], "RadeonVram" => p => p.Vram[0], "GeForce" => p => p.Gpu[1],
-            "GeForceVram" => p => p.Vram[1], "Ram" => p => p.Ram, "Io" => p => p.IoBps, _ => p => p.Cpu,
-        };
-        var top = all.OrderByDescending(key).ThenByDescending(p => p.Cpu).ThenByDescending(p => p.Ram).Take(MaxRows).ToList();
+        var top = all.OrderByDescending(ProcRow.Value(_sort)).ThenByDescending(p => p.Cpu).ThenByDescending(p => p.Ram).Take(MaxRows).ToList();
         while (Processes.Count < top.Count) Processes.Add(new());
         while (Processes.Count > top.Count) Processes.RemoveAt(Processes.Count - 1);
-        for (var i = 0; i < top.Count; i++)
-        {
-            var (row, p) = (Processes[i], top[i]);
-            row.Pid = p.Pid;
-            row.Name = p.Name;
-            row.Detail = p.Detail;
-            row.Cpu = Fmt.Pct(p.Cpu);
-            row.Radeon = Fmt.Pct(p.Gpu[0]);
-            row.RadeonVram = p.Vram[0] < 1 << 20 ? "" : Fmt.Mem(p.Vram[0]);
-            row.GeForce = Fmt.Pct(p.Gpu[1]);
-            row.GeForceVram = p.Vram[1] < 1 << 20 ? "" : Fmt.Mem(p.Vram[1]);
-            row.Ram = Fmt.Mem(p.Ram);
-            row.Io = p.IoBps < 1000 ? "" : Fmt.Rate(p.IoBps);
-        }
+        for (var i = 0; i < top.Count; i++) Processes[i].Show(top[i]);
     }
 
     private static void Sync<TRow, TData>(ObservableCollection<TRow> rows, TData[] data, Func<TData, string> key,

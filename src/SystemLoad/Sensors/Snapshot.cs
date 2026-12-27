@@ -13,8 +13,12 @@ public sealed record MemoryReading(double Used, double Total, double Commit, dou
 public sealed record DriveReading(string Letter, string Label, double Free, double Total, double ReadBps, double WriteBps, double Active);
 public sealed record NetReading(string Name, long LinkBps, double DownBps, double UpBps);
 
-public sealed record ProcReading(int Pid, string Name, string Detail, double Cpu, double[] Gpu, double[] Vram, double Ram, double IoBps);
+public sealed record ProcReading(int Pid, string Name, string Detail, double Cpu, double[] Gpu, double[] Vram, double Ram, double IoBps,
+    int ParentPid = 0, long Created = 0);
 
 public sealed record Snapshot(
     DateTime Time, CpuReading Cpu, GpuReading[] Gpus, MemoryReading Memory, DriveReading[] Drives,
-    NetReading[] Networks, ProcReading[] Processes, TimeSpan Uptime, LiquidReading? Liquid, DriveTemp[] DriveTemps, string[] Problems);
+    NetReading[] Networks, ProcReading[] Processes, TimeSpan Uptime, LiquidReading? Liquid, DriveTemp[] DriveTemps, string[] Problems)
+{
+    public AgentReading? Agents { get; init; }
+}

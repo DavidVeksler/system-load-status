@@ -13,6 +13,7 @@ public sealed unsafe class Sampler : IDisposable
     private readonly nint _engine, _processVram, _adapterVram, _diskRead, _diskWrite, _diskIdle, _cpuPerformance;
     private readonly Gpu[] _gpus;
     private readonly ProcessSampler _processes = new();
+    private readonly AgentTracker _agents = new();
     private readonly Kraken _kraken = new();
     private DriveTemp[] _driveTemps = [];
     private long _driveTempsAt = long.MinValue / 2;
@@ -65,7 +66,8 @@ public sealed unsafe class Sampler : IDisposable
         var usages = Time("processes", _processes.Read);
         var processes = usages.Select(u => new ProcReading(u.Pid, u.Name, u.Detail, u.Cpu,
             gpuByPid.GetValueOrDefault(u.Pid) ?? new double[_gpus.Length],
-            vramByPid.GetValueOrDefault(u.Pid) ?? new double[_gpus.Length], u.Ram, u.IoBps)).ToArray();
+            vramByPid.GetValueOrDefault(u.Pid) ?? new double[_gpus.Length], u.Ram, u.IoBps, u.ParentPid, u.Created)).ToArray();
+        var agents = Time("agents", () => _agents.Read(processes));
         var drives = Time("drives", ReadDrives);
         if (Environment.TickCount64 - _driveTempsAt > 10_000) // drives warm slowly, and each query goes to the hardware
         {
@@ -73,7 +75,7 @@ public sealed unsafe class Sampler : IDisposable
             _driveTempsAt = Environment.TickCount64;
         }
         return new(DateTime.Now, cpu, gpus, ReadMemory(usages), drives, Time("network", ReadNetworks), processes,
-            TimeSpan.FromMilliseconds(Environment.TickCount64), _kraken.Read(), _driveTemps, [.. problems]);
+            TimeSpan.FromMilliseconds(Environment.TickCount64), _kraken.Read(), _driveTemps, [.. problems]) { Agents = agents };
     }
 
     /// <summary>Milliseconds spent per stage of the last sample, for --dump.</summary>
