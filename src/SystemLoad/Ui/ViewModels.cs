@@ -1,0 +1,291 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Windows.Media;
+using SystemLoad.Sensors;
+
+namespace SystemLoad.Ui;
+
+public abstract class Observable : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler? PropertyChanged;
+    protected void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value)) return;
+        field = value;
+        PropertyChanged?.Invoke(this, new(name));
+    }
+}
+
+/// <summary>A labelled number with an optional second line and an optional bar.</summary>
+public sealed class Stat(string label, Brush accent) : Observable
+{
+    private string _value = "", _note = "";
+    private double _fraction;
+    private Level _level;
+    public string Label { get; } = label;
+    public Brush Accent { get; } = accent;
+    public string Value { get => _value; private set => Set(ref _value, value); }
+    public string Note { get => _note; private set => Set(ref _note, value); }
+    public double Fraction { get => _fraction; private set => Set(ref _fraction, value); }
+    public Level Level { get => _level; private set => Set(ref _level, value); }
+
+    public void Update(string value, double fraction = 0, string note = "", Level level = Level.Normal)
+    {
+        Value = value;
+        Fraction = fraction;
+        Note = note;
+        Level = level;
+    }
+}
+
+/// <summary>Shared shape of the CPU card and both GPU cards.</summary>
+public sealed class ChipCard(string name, string role, Brush accent) : Observable
+{
+    private string _load = "0", _busiest = "";
+    public string Name { get; } = name;
+    public string Role { get; } = role;
+    public Brush Accent { get; } = accent;
+    public string Load { get => _load; set => Set(ref _load, value); }
+    public string Busiest { get => _busiest; set => Set(ref _busiest, value); }
+    public Sparkline History { get; } = new() { Accent = accent, Top = 100 };
+    public Stat Temperature { get; } = new("Temperature", accent);
+    public Stat Power { get; } = new("Power", accent);
+    public Stat Clock { get; } = new("Clock", accent);
+    public Stat Fourth { get; init; } = new("Fan", accent);
+    public Stat[] Tiles => [Temperature, Power, Clock, Fourth];
+    public Stat Vram { get; } = new("VRAM", accent);
+    public Stat[] Engines { get; init; } = [];
+}
+
+public sealed class DriveRow(string letter) : Observable
+{
+    private string _label = "", _free = "", _activity = "", _tip = "";
+    private double _fraction;
+    private Level _level;
+    public string Letter { get; } = letter;
+    public string Label { get => _label; set => Set(ref _label, value); }
+    public string Free { get => _free; set => Set(ref _free, value); }
+    public string Activity { get => _activity; set => Set(ref _activity, value); }
+    public string Tip { get => _tip; set => Set(ref _tip, value); }
+    public double Fraction { get => _fraction; set => Set(ref _fraction, value); }
+    public Level Level { get => _level; set => Set(ref _level, value); }
+}
+
+public sealed class NetRow(string name) : Observable
+{
+    private string _down = "", _up = "", _link = "";
+    public string Name { get; } = name;
+    public string Down { get => _down; set => Set(ref _down, value); }
+    public string Up { get => _up; set => Set(ref _up, value); }
+    public string Link { get => _link; set => Set(ref _link, value); }
+    public Sparkline History { get; } = new() { MinimumTop = 100_000, Format = v => Fmt.Rate(v) + " total" };
+}
+
+public sealed class ProcRow : Observable
+{
+    private string _name = "", _detail = "", _cpu = "", _radeon = "", _geForce = "", _radeonVram = "", _geForceVram = "", _ram = "", _io = "";
+    public string Name { get => _name; set => Set(ref _name, value); }
+    public string Detail { get => _detail; set => Set(ref _detail, value); }
+    public string Cpu { get => _cpu; set => Set(ref _cpu, value); }
+    public string Radeon { get => _radeon; set => Set(ref _radeon, value); }
+    public string RadeonVram { get => _radeonVram; set => Set(ref _radeonVram, value); }
+    public string GeForce { get => _geForce; set => Set(ref _geForce, value); }
+    public string GeForceVram { get => _geForceVram; set => Set(ref _geForceVram, value); }
+    public string Ram { get => _ram; set => Set(ref _ram, value); }
+    public string Io { get => _io; set => Set(ref _io, value); }
+}
+
+public sealed record Alert(string Text, Level Level)
+{
+    public string Icon => Level == Level.Critical ? "\uEA39" : "\uE7BA"; // Segoe Fluent: error badge, warning triangle
+    public Brush Brush => Palette.For(Level, Palette.Muted);
+}
+
+public sealed class SortColumn(string key, string title, Brush? dot, string? tip = null) : Observable
+{
+    private string _arrow = "";
+    public string Key { get; } = key;
+    public string Title { get; } = title;
+    public Brush Dot { get; } = dot ?? Brushes.Transparent;
+    public string? Tip { get; } = tip;
+    public bool HasDot { get; } = dot is not null;
+    public string Arrow { get => _arrow; set => Set(ref _arrow, value); }
+}
+
+public sealed class MainViewModel : Observable
+{
+    private const int MaxRows = 40;
+    private const string EngineTip = "Time on the process's busiest engine, as Task Manager counts it.\nThis can exceed the card's load above, which the driver measures.";
+    private Snapshot? _last;
+    private string _sort = "Cpu", _status = "Starting sensors";
+    private bool _grouped;
+
+    public ChipCard Cpu { get; } = new(MachineProfile.CpuName, MachineProfile.CpuRole, Palette.Cpu) { Fourth = new("Threads over 90%", Palette.Cpu) };
+    public ChipCard Radeon { get; } = Gpu(MachineProfile.Radeon, Palette.Radeon);
+    public ChipCard GeForce { get; } = Gpu(MachineProfile.GeForce, Palette.GeForce);
+    public ThreadBars Threads { get; } = new();
+    public Stat Ram { get; } = new("Physical", Palette.Neutral);
+    public Stat Commit { get; } = new("Committed", Palette.Neutral);
+    public Stat Vm { get; } = new("WSL2 and Docker", Palette.Neutral);
+    public Stat[] Memory => [Ram, Commit, Vm];
+    public ObservableCollection<DriveRow> Drives { get; } = [];
+    public ObservableCollection<NetRow> Networks { get; } = [];
+    public ObservableCollection<ProcRow> Processes { get; } = [];
+    public ObservableCollection<Alert> Alerts { get; } = [];
+    public string Status { get => _status; set => Set(ref _status, value); }
+    public SortColumn[] Columns { get; } =
+    [
+        new("Cpu", "CPU", Palette.Cpu), new("Radeon", "R9700", Palette.Radeon, EngineTip), new("RadeonVram", "VRAM", Palette.Radeon),
+        new("GeForce", "RTX 3060", Palette.GeForce, EngineTip), new("GeForceVram", "VRAM", Palette.GeForce), new("Ram", "RAM", null), new("Io", "I/O", null),
+    ];
+
+    public bool Grouped { get => _grouped; set { Set(ref _grouped, value); UpdateProcesses(); } }
+
+    public MainViewModel() => SortBy("Cpu");
+
+    private static ChipCard Gpu(GpuProfile p, Brush accent) =>
+        new(p.Name, p.Role, accent) { Engines = [.. p.Engines.Select(e => new Stat(e.Label, accent))] };
+
+    public void SortBy(string key)
+    {
+        _sort = key;
+        foreach (var c in Columns) c.Arrow = c.Key == key ? "\uE70D" : "";
+        UpdateProcesses();
+    }
+
+    public void Update(Snapshot s)
+    {
+        _last = s;
+        UpdateCpu(s.Cpu);
+        Cpu.Busiest = s.Processes.GroupBy(p => p.Name).MaxBy(g => g.Sum(p => p.Cpu))?.Key ?? "";
+        UpdateGpu(Radeon, s.Gpus[0]);
+        UpdateGpu(GeForce, s.Gpus[1]);
+
+        var m = s.Memory;
+        double ram = m.Used / m.Total, commit = m.Commit / m.CommitLimit;
+        Ram.Update($"{Fmt.Gib(m.Used)} of {Fmt.Gib(m.Total)} GB", ram, level: MachineProfile.Ram.Of(ram));
+        Commit.Update($"{Fmt.Gib(m.Commit)} of {Fmt.Gib(m.CommitLimit)} GB", commit, level: MachineProfile.Commit.Of(commit));
+        Vm.Update($"{Fmt.Gib(m.VmBytes)} GB", m.VmBytes / m.Total);
+
+        Sync(Drives, s.Drives, d => d.Letter, (r, d) => r.Letter == d.Letter, d => new(d.Letter), (r, d) =>
+        {
+            r.Label = d.Label;
+            r.Free = Fmt.Gb(d.Free) + " free";
+            r.Fraction = 1 - d.Free / d.Total;
+            r.Level = MachineProfile.DiskFreeFraction.Of(d.Free / d.Total);
+            r.Activity = d.ReadBps + d.WriteBps < 1000 ? "idle" : Fmt.Rate(d.ReadBps + d.WriteBps);
+            r.Tip = $"{Fmt.Gb(d.Total - d.Free)} used of {Fmt.Gb(d.Total)}\nRead {Fmt.Rate(d.ReadBps)}, write {Fmt.Rate(d.WriteBps)}, busy {d.Active:0}%";
+        });
+        Sync(Networks, s.Networks, n => n.Name, (r, n) => r.Name == n.Name, n => new(n.Name), (r, n) =>
+        {
+            r.Down = Fmt.Rate(n.DownBps);
+            r.Up = Fmt.Rate(n.UpBps);
+            r.Link = $"{n.LinkBps / 1e6:0} Mbps link";
+            r.History.Push(n.DownBps + n.UpBps);
+        });
+        UpdateAlerts(s, commit, ram);
+        UpdateProcesses();
+        Status = $"{s.Processes.Length} processes    Up {(int)s.Uptime.TotalDays}d {s.Uptime.Hours}h {s.Uptime.Minutes}m";
+    }
+
+    private void UpdateCpu(CpuReading c)
+    {
+        Cpu.Load = $"{c.Load:0}";
+        Cpu.History.Push(c.Load);
+        Threads.Update(c.Threads);
+        Cpu.Temperature.Update(Fmt.Num(c.TempC, "°"), note: c.TempC is null ? "needs Afterburner" : "", level: MachineProfile.CpuTemp.Of(c.TempC));
+        Cpu.Power.Update(Fmt.Num(c.Watts, " W"));
+        Cpu.Clock.Update($"{c.Mhz / 1000:0.00} GHz");
+        Cpu.Fourth.Update($"{c.Threads.Count(t => t > 90)} of {c.Threads.Length}");
+    }
+
+    private static Level Worst(GpuReading g) => new[]
+        { g.Profile.Core.Of(g.TempC), g.Profile.HotSpot.Of(g.HotSpotC), g.Profile.Memory.Of(g.MemoryTempC) }.Max();
+
+    private static void UpdateGpu(ChipCard card, GpuReading g)
+    {
+        card.Load = $"{g.Load:0}";
+        card.History.Push(g.Load);
+        for (var i = 0; i < card.Engines.Length; i++)
+        {
+            var v = g.Engines.GetValueOrDefault(g.Profile.Engines[i].Key);
+            card.Engines[i].Update($"{v:0}%", v / 100);
+        }
+        card.Busiest = g.Load < 1 ? "idle" : card.Engines.MaxBy(e => e.Fraction)!.Label;
+        var vram = g.VramTotal > 0 ? g.VramUsed / g.VramTotal : 0;
+        card.Vram.Update($"{Fmt.Gib(g.VramUsed)} of {Fmt.Gib(g.VramTotal)} GB", vram, g.MemoryTempC is { } mt ? $"{mt:0}°" : "", level: MachineProfile.Vram.Of(vram));
+        card.Temperature.Update(Fmt.Num(g.TempC, "°"),
+            note: g.HotSpotC is { } hot ? $"hot spot {hot:0}°" : "", level: Worst(g));
+        card.Power.Update(Fmt.Num(g.Watts, " W"), note: g.LimitWatts is { } lim ? $"limit {lim:0} W" : "");
+        card.Clock.Update(Fmt.Num(g.Mhz, " MHz"));
+        card.Fourth.Update(Fmt.Num(g.FanRpm, " rpm"), note: g.FanPercent is { } f ? $"{f:0}%" : "");
+    }
+
+    private void UpdateAlerts(Snapshot s, double commit, double ram)
+    {
+        var alerts = new List<Alert>();
+        void Add(Level level, string text) { if (level != Level.Normal) alerts.Add(new(text, level)); }
+        Add(MachineProfile.CpuTemp.Of(s.Cpu.TempC), $"CPU {s.Cpu.TempC:0}°");
+        foreach (var g in s.Gpus)
+        {
+            Add(g.Profile.Core.Of(g.TempC), $"{g.Profile.Name} {g.TempC:0}°");
+            Add(g.Profile.HotSpot.Of(g.HotSpotC), $"{g.Profile.Name} hot spot {g.HotSpotC:0}°");
+            Add(g.Profile.Memory.Of(g.MemoryTempC), $"{g.Profile.Name} memory {g.MemoryTempC:0}°");
+            if (g.VramTotal > 0) Add(MachineProfile.Vram.Of(g.VramUsed / g.VramTotal), $"{g.Profile.Name} VRAM {g.VramUsed / g.VramTotal:P0}");
+        }
+        Add(MachineProfile.Ram.Of(ram), $"RAM {ram:P0} used");
+        Add(MachineProfile.Commit.Of(commit), $"Commit charge {commit:P0} of limit");
+        foreach (var d in s.Drives) Add(MachineProfile.DiskFreeFraction.Of(d.Free / d.Total), $"{d.Letter} {Fmt.Gb(d.Free)} free");
+        foreach (var p in s.Problems) alerts.Add(new(p, Level.Warning));
+        alerts = [.. alerts.OrderByDescending(a => a.Level)];
+        if (alerts.SequenceEqual(Alerts)) return;
+        Alerts.Clear();
+        foreach (var a in alerts) Alerts.Add(a);
+    }
+
+    private void UpdateProcesses()
+    {
+        if (_last is null) return;
+        IEnumerable<ProcReading> all = _last.Processes;
+        if (_grouped)
+            all = all.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Select(g => new ProcReading(0, g.Key,
+                g.Count() > 1 ? $"{g.Count()} processes" : g.First().Detail, g.Sum(p => p.Cpu),
+                [Math.Min(100, g.Sum(p => p.Gpu[0])), Math.Min(100, g.Sum(p => p.Gpu[1]))],
+                [g.Sum(p => p.Vram[0]), g.Sum(p => p.Vram[1])], g.Sum(p => p.Ram), g.Sum(p => p.IoBps)));
+        Func<ProcReading, double> key = _sort switch
+        {
+            "Radeon" => p => p.Gpu[0], "RadeonVram" => p => p.Vram[0], "GeForce" => p => p.Gpu[1],
+            "GeForceVram" => p => p.Vram[1], "Ram" => p => p.Ram, "Io" => p => p.IoBps, _ => p => p.Cpu,
+        };
+        var top = all.OrderByDescending(key).ThenByDescending(p => p.Cpu).ThenByDescending(p => p.Ram).Take(MaxRows).ToList();
+        while (Processes.Count < top.Count) Processes.Add(new());
+        while (Processes.Count > top.Count) Processes.RemoveAt(Processes.Count - 1);
+        for (var i = 0; i < top.Count; i++)
+        {
+            var (row, p) = (Processes[i], top[i]);
+            row.Name = p.Name;
+            row.Detail = p.Detail;
+            row.Cpu = Fmt.Pct(p.Cpu);
+            row.Radeon = Fmt.Pct(p.Gpu[0]);
+            row.RadeonVram = p.Vram[0] < 1 << 20 ? "" : Fmt.Mem(p.Vram[0]);
+            row.GeForce = Fmt.Pct(p.Gpu[1]);
+            row.GeForceVram = p.Vram[1] < 1 << 20 ? "" : Fmt.Mem(p.Vram[1]);
+            row.Ram = Fmt.Mem(p.Ram);
+            row.Io = p.IoBps < 1000 ? "" : Fmt.Rate(p.IoBps);
+        }
+    }
+
+    private static void Sync<TRow, TData>(ObservableCollection<TRow> rows, TData[] data, Func<TData, string> key,
+        Func<TRow, TData, bool> same, Func<TData, TRow> create, Action<TRow, TData> update)
+    {
+        for (var i = rows.Count - 1; i >= 0; i--)
+            if (!data.Any(d => same(rows[i], d))) rows.RemoveAt(i);
+        foreach (var d in data.OrderBy(key))
+        {
+            var row = rows.FirstOrDefault(r => same(r, d));
+            if (row is null) rows.Add(row = create(d));
+            update(row, d);
+        }
+    }
+}

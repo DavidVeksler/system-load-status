@@ -1,0 +1,21 @@
+# AGENTS.md
+
+| Task | Read this |
+|---|---|
+| Learn where a reading comes from, or why | [docs/sensors.md](docs/sensors.md) |
+| Change hardware, limits or alert thresholds | `src/SystemLoad/MachineProfile.cs` |
+| Website, content, marketing docs | N/A (local desktop tool) |
+
+## Commands
+
+- `scripts/run.ps1`: publish to `publish/` and start. Close a running copy first, because Windows locks its files.
+- `scripts/verify.ps1`: build, take one reading, compare with `nvidia-smi` and MSI Afterburner. The pre-push hook runs it (`git config core.hooksPath .githooks`).
+- `SystemLoad.exe --dump out.json`: one reading, raw Radeon sensors and per-stage timings.
+- `SystemLoad.exe --screenshot out.png 30`: render the window after 30 seconds, then exit. Look at it after any UI change.
+
+## Rules
+
+- No NuGet packages and no elevation. Both were deliberate; vendor DLLs ship with the drivers.
+- Blue is the CPU, orange the Radeon, aqua the GeForce, everywhere. Amber and red mean warning and critical only.
+- Never display a full command line; arguments can carry secrets. `ProcessLabel` keeps only a file or module name.
+- Keep the monitor cheap: about 25% of one thread was measured on 2026-12-27 with 1,245 processes over Remote Desktop.
