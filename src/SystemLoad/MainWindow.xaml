@@ -241,6 +241,7 @@
           </ItemsControl>
       </DockPanel>
       </TabItem>
+      <TabItem Header="Home network"><ui:HomeNetworkPane DataContext="{Binding HomeNetwork}"/></TabItem>
       </TabControl>
     </Border>
   </Grid>
