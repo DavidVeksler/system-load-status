@@ -57,3 +57,7 @@ It runs without elevation. It reads command lines to name the script or file in 
 - [Sensor sources](docs/sensors.md): the Windows API or driver library behind each reading.
 - [AI agent process tracking](docs/agents.md): attribution rules, status, limits and privacy.
 - [AGENTS.md](AGENTS.md): developer commands and project rules.
+
+## License
+
+[MIT](LICENSE)
