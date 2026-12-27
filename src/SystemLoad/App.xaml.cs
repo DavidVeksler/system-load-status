@@ -7,13 +7,6 @@ namespace SystemLoad;
 
 public partial class App : Application
 {
-    public App()
-    {
-        // WPF stops drawing while a remote session is disconnected, which would make a screenshot blank.
-        if (Environment.GetCommandLineArgs().Contains("--screenshot"))
-            AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable", true);
-    }
-
     private void OnStartup(object sender, StartupEventArgs e)
     {
         // Diagnostics: --dump <file.json> [seconds] writes one reading and exits.
@@ -34,7 +27,9 @@ public partial class App : Application
             Shutdown();
             return;
         }
-        // --screenshot <file.png> [seconds] [tab] renders the window to a file after collecting some history.
+        // --screenshot <file.png> [seconds] [tab header] renders the window to a file after collecting some history.
+        if (e.Args is ["--screenshot", ..]) // WPF renders blank in a disconnected remote session without this
+            AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable", true);
         var window = new MainWindow();
         if (e.Args is ["--screenshot", var png, ..])
             window.CaptureThenExit(png, e.Args.Length > 2 ? int.Parse(e.Args[2]) : 8, e.Args.ElementAtOrDefault(3));

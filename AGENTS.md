@@ -14,7 +14,7 @@
 - `scripts/run.ps1`: publish to `publish/` and start. Close a running copy first, because Windows locks its files.
 - `scripts/verify.ps1`: build, take one reading, compare with `nvidia-smi` and MSI Afterburner. The pre-push hook runs it (`git config core.hooksPath .githooks`).
 - `SystemLoad.exe --dump out.json [seconds]`: one reading, raw Radeon sensors and per-stage timings.
-- `SystemLoad.exe --screenshot out.png 30 Agents`: render the window after 30 seconds with that tab open (default: the first), then exit. Works while the remote session is disconnected. Look at it after any UI change.
+- `SystemLoad.exe --screenshot out.png 30 "Home network"`: render the window after 30 seconds, then exit. The tab header is optional. Look at it after any UI change.
 
 ## Rules
 
