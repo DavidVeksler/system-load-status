@@ -1,6 +1,6 @@
 <Window x:Class="SystemLoad.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="clr-namespace:SystemLoad.Ui"
-        Title="System Load" Width="1440" Height="860" MinWidth="1100" MinHeight="640"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="clr-namespace:SystemLoad.Ui" xmlns:app="clr-namespace:SystemLoad"
+        Title="System Load" Width="1440" Height="900" MinWidth="1100" MinHeight="640"
         WindowStartupLocation="CenterScreen" Background="{x:Static ui:Palette.Page}" UseLayoutRounding="True">
   <Window.Resources>
     <DataTemplate x:Key="Tile">
@@ -9,6 +9,28 @@
         <StackPanel Orientation="Horizontal">
           <TextBlock x:Name="Warn" Style="{StaticResource Icon}" Text="&#xE7BA;" Margin="0,2,5,0" Visibility="Collapsed"/>
           <TextBlock Text="{Binding Value}" FontSize="17" FontWeight="SemiBold"/>
+        </StackPanel>
+        <TextBlock Style="{StaticResource Muted}" Text="{Binding Note}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding Note}"/>
+      </StackPanel>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Level}" Value="Warning">
+          <Setter TargetName="Warn" Property="Visibility" Value="Visible"/><Setter TargetName="Warn" Property="Foreground" Value="{x:Static ui:Palette.Warning}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Level}" Value="Critical">
+          <Setter TargetName="Warn" Property="Visibility" Value="Visible"/><Setter TargetName="Warn" Property="Foreground" Value="{x:Static ui:Palette.Critical}"/>
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate x:Key="Temperature">
+      <StackPanel Margin="0,0,8,0">
+        <DockPanel>
+          <Ellipse Width="7" Height="7" Fill="{Binding Accent}" Margin="0,1,6,0"/>
+          <TextBlock Style="{StaticResource Muted}" Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock x:Name="Warn" Style="{StaticResource Icon}" Text="&#xE7BA;" Margin="0,2,5,0" Visibility="Collapsed"/>
+          <TextBlock Text="{Binding Value}" FontSize="22" FontWeight="SemiBold"/>
         </StackPanel>
         <TextBlock Style="{StaticResource Muted}" Text="{Binding Note}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding Note}"/>
       </StackPanel>
@@ -46,6 +68,7 @@
     <DataTemplate x:Key="Chip">
       <StackPanel>
         <DockPanel>
+          <Button DockPanel.Dock="Right" Style="{StaticResource ToolsButton}" Tag="{Binding Tools}" Click="OnTools" AutomationProperties.Name="{Binding Name, StringFormat=Tools for {0}}"/>
           <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}" Text="{Binding Role}" VerticalAlignment="Center"/>
           <Ellipse Width="9" Height="9" Fill="{Binding Accent}" Margin="0,1,8,0"/>
           <TextBlock Style="{StaticResource Title}" Text="{Binding Name}"/>
@@ -79,7 +102,7 @@
   </Window.Resources>
 
   <Grid Margin="16,10,16,16">
-    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
 
     <DockPanel Margin="2,0,0,10" MinHeight="28">
       <ToggleButton x:Name="Pin" DockPanel.Dock="Right" Checked="OnPin" Unchecked="OnPin" ToolTip="Keep this window above others">
@@ -97,7 +120,13 @@
       </ItemsControl>
     </DockPanel>
 
-    <Grid Grid.Row="1">
+    <Border Grid.Row="1" Style="{StaticResource Card}" Padding="16,8" Margin="0,0,0,12">
+      <ItemsControl ItemsSource="{Binding Temperatures}" ItemTemplate="{StaticResource Temperature}" Focusable="False" AutomationProperties.Name="Temperatures">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      </ItemsControl>
+    </Border>
+
+    <Grid Grid.Row="2">
       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
       <Border Style="{StaticResource Card}">
         <DockPanel>
@@ -115,20 +144,21 @@
       <Border Grid.Column="4" Style="{StaticResource Card}"><ContentPresenter Content="{Binding GeForce}" ContentTemplate="{StaticResource GpuCard}"/></Border>
     </Grid>
 
-    <Grid Grid.Row="2" Margin="0,12">
+    <Grid Grid.Row="3" Margin="0,12">
       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
       <Border Style="{StaticResource Card}">
         <StackPanel>
-          <TextBlock Style="{StaticResource Title}" Text="Memory" Margin="0,0,0,8"/>
+          <DockPanel Margin="0,0,0,8"><Button DockPanel.Dock="Right" Style="{StaticResource ToolsButton}" Tag="{x:Static app:Tools.Memory}" Click="OnTools" AutomationProperties.Name="Tools for memory"/><TextBlock Style="{StaticResource Title}" Text="Memory"/></DockPanel>
           <ItemsControl ItemsSource="{Binding Memory}" ItemTemplate="{StaticResource Bar}" Focusable="False" Margin="0,0,0,-8"/>
         </StackPanel>
       </Border>
       <Border Grid.Column="2" Style="{StaticResource Card}">
         <StackPanel>
-          <TextBlock Style="{StaticResource Title}" Text="Storage" Margin="0,0,0,8"/>
+          <DockPanel Margin="0,0,0,8"><Button DockPanel.Dock="Right" Style="{StaticResource ToolsButton}" Tag="{x:Static app:Tools.Storage}" Click="OnTools" AutomationProperties.Name="Tools for storage"/><TextBlock Style="{StaticResource Title}" Text="Storage"/></DockPanel>
           <ItemsControl ItemsSource="{Binding Drives}" Focusable="False">
             <ItemsControl.ItemTemplate><DataTemplate>
-              <Grid Margin="0,0,0,8" Background="Transparent" ToolTip="{Binding Tip}">
+              <Button Click="OnDrive" Padding="0,3" Margin="0,0,0,2" HorizontalContentAlignment="Stretch" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Letter}">
+              <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="76"/><ColumnDefinition/><ColumnDefinition Width="86"/><ColumnDefinition Width="80"/></Grid.ColumnDefinitions>
                 <TextBlock Text="{Binding Letter}" FontWeight="SemiBold"/>
                 <TextBlock Grid.Column="1" Style="{StaticResource Muted}" Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
@@ -136,13 +166,14 @@
                 <TextBlock Grid.Column="3" Style="{StaticResource Number}" Text="{Binding Free}" FontSize="12"/>
                 <TextBlock Grid.Column="4" Style="{StaticResource Number}" Text="{Binding Activity}" FontSize="12" Foreground="{x:Static ui:Palette.Muted}"/>
               </Grid>
+              </Button>
             </DataTemplate></ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
       </Border>
       <Border Grid.Column="4" Style="{StaticResource Card}">
         <StackPanel>
-          <TextBlock Style="{StaticResource Title}" Text="Network" Margin="0,0,0,8"/>
+          <DockPanel Margin="0,0,0,8"><Button DockPanel.Dock="Right" Style="{StaticResource ToolsButton}" Tag="{x:Static app:Tools.Network}" Click="OnTools" AutomationProperties.Name="Tools for network"/><TextBlock Style="{StaticResource Title}" Text="Network"/></DockPanel>
           <ItemsControl ItemsSource="{Binding Networks}" Focusable="False">
             <ItemsControl.ItemTemplate><DataTemplate>
               <Grid Margin="0,0,0,12">
@@ -160,13 +191,14 @@
       </Border>
     </Grid>
 
-    <Border Grid.Row="3" Style="{StaticResource Card}" Padding="16,8,8,8">
+    <Border Grid.Row="4" Style="{StaticResource Card}" Padding="16,8,8,8">
       <DockPanel>
         <Grid DockPanel.Dock="Top" Margin="0,0,8,4">
           <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="686"/></Grid.ColumnDefinitions>
           <StackPanel Orientation="Horizontal">
             <TextBlock Style="{StaticResource Title}" Text="Processes" VerticalAlignment="Center" Margin="0,0,12,0"/>
             <ToggleButton IsChecked="{Binding Grouped}" ToolTip="Add up all processes with the same name"><TextBlock Text="Group by name" FontSize="12"/></ToggleButton>
+            <Button Style="{StaticResource ToolsButton}" Margin="8,0,0,0" Tag="{x:Static app:Tools.Processes}" Click="OnTools" AutomationProperties.Name="Tools for processes"/>
           </StackPanel>
           <ItemsControl Grid.Column="1" ItemsSource="{Binding Columns}" Focusable="False">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -188,7 +220,7 @@
             </ControlTemplate></ItemsControl.Template>
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate><DataTemplate>
-              <Border BorderBrush="{x:Static ui:Palette.Grid}" BorderThickness="0,1,0,0" Padding="0,4">
+              <Border BorderBrush="{x:Static ui:Palette.Grid}" BorderThickness="0,1,0,0"><Button Click="OnProcess" Padding="0,4" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Name}">
                 <Grid>
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition/><ColumnDefinition Width="98"/><ColumnDefinition Width="98"/><ColumnDefinition Width="98"/><ColumnDefinition Width="98"/><ColumnDefinition Width="98"/><ColumnDefinition Width="98"/><ColumnDefinition Width="98"/>
@@ -202,7 +234,7 @@
                   <TextBlock Grid.Column="6" Style="{StaticResource Number}" Text="{Binding Ram}"/>
                   <TextBlock Grid.Column="7" Style="{StaticResource Number}" Text="{Binding Io}"/>
                 </Grid>
-              </Border>
+              </Button></Border>
             </DataTemplate></ItemsControl.ItemTemplate>
           </ItemsControl>
       </DockPanel>

@@ -13,6 +13,9 @@ public sealed unsafe class Sampler : IDisposable
     private readonly nint _engine, _processVram, _adapterVram, _diskRead, _diskWrite, _diskIdle, _cpuPerformance;
     private readonly Gpu[] _gpus;
     private readonly ProcessSampler _processes = new();
+    private readonly Kraken _kraken = new();
+    private DriveTemp[] _driveTemps = [];
+    private long _driveTempsAt = long.MinValue / 2;
     private readonly List<string> _startupProblems = [];
     private Native.ProcessorTimes[] _priorCpu = [];
     private NetworkInterface[] _nics = [];
@@ -63,8 +66,14 @@ public sealed unsafe class Sampler : IDisposable
         var processes = usages.Select(u => new ProcReading(u.Pid, u.Name, u.Detail, u.Cpu,
             gpuByPid.GetValueOrDefault(u.Pid) ?? new double[_gpus.Length],
             vramByPid.GetValueOrDefault(u.Pid) ?? new double[_gpus.Length], u.Ram, u.IoBps)).ToArray();
-        return new(DateTime.Now, cpu, gpus, ReadMemory(usages), Time("drives", ReadDrives), Time("network", ReadNetworks), processes,
-            TimeSpan.FromMilliseconds(Environment.TickCount64), [.. problems]);
+        var drives = Time("drives", ReadDrives);
+        if (Environment.TickCount64 - _driveTempsAt > 10_000) // drives warm slowly, and each query goes to the hardware
+        {
+            _driveTemps = Time("drive temps", () => drives.Select(d => DriveTemperature.Read(d.Letter)).OfType<DriveTemp>().ToArray());
+            _driveTempsAt = Environment.TickCount64;
+        }
+        return new(DateTime.Now, cpu, gpus, ReadMemory(usages), drives, Time("network", ReadNetworks), processes,
+            TimeSpan.FromMilliseconds(Environment.TickCount64), _kraken.Read(), _driveTemps, [.. problems]);
     }
 
     /// <summary>Milliseconds spent per stage of the last sample, for --dump.</summary>
@@ -230,6 +239,7 @@ public sealed unsafe class Sampler : IDisposable
     public void Dispose()
     {
         foreach (var g in _gpus) g.Vendor?.Dispose();
+        _kraken.Dispose();
         _pdh.Dispose();
     }
 }

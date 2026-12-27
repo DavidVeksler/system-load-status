@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -58,6 +59,38 @@ public partial class MainWindow : Window
     }
 
     private void OnPin(object sender, RoutedEventArgs e) => Topmost = Pin.IsChecked == true;
+    private void OnTools(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        ShowMenu(button, (Tool[])button.Tag);
+    }
+
+    private void OnDrive(object sender, RoutedEventArgs e) =>
+        ShowMenu((UIElement)sender, Tools.ForDrive(((DriveRow)((FrameworkElement)sender).DataContext).Letter));
+
+    private void OnProcess(object sender, RoutedEventArgs e)
+    {
+        // The row is reused for another process on the next sample, so read it now.
+        var row = (ProcRow)((FrameworkElement)sender).DataContext;
+        ShowMenu((UIElement)sender, Tools.ForProcess(row.Pid, row.Name), atPointer: true);
+    }
+
+    private void ShowMenu(UIElement owner, Tool[] tools, bool atPointer = false)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = owner,
+            Placement = atPointer && owner.IsMouseOver ? PlacementMode.MousePoint : PlacementMode.Bottom,
+        };
+        foreach (var tool in tools)
+        {
+            var item = new MenuItem { Header = tool.Label };
+            item.Click += (_, _) => _model.Notice = tool.Launch() ?? "";
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+
     private void OnSort(object sender, RoutedEventArgs e) => _model.SortBy((string)((Button)sender).Tag);
 
     public async void CaptureThenExit(string path, int seconds)

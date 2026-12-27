@@ -56,6 +56,7 @@ public sealed class ChipCard(string name, string role, Brush accent) : Observabl
     public Stat[] Tiles => [Temperature, Power, Clock, Fourth];
     public Stat Vram { get; } = new("VRAM", accent);
     public Stat[] Engines { get; init; } = [];
+    public Tool[] Tools { get; init; } = [];
 }
 
 public sealed class DriveRow(string letter) : Observable
@@ -85,6 +86,7 @@ public sealed class NetRow(string name) : Observable
 public sealed class ProcRow : Observable
 {
     private string _name = "", _detail = "", _cpu = "", _radeon = "", _geForce = "", _radeonVram = "", _geForceVram = "", _ram = "", _io = "";
+    public int Pid { get; set; }
     public string Name { get => _name; set => Set(ref _name, value); }
     public string Detail { get => _detail; set => Set(ref _detail, value); }
     public string Cpu { get => _cpu; set => Set(ref _cpu, value); }
@@ -121,13 +123,17 @@ public sealed class MainViewModel : Observable
     private string _sort = "Cpu", _status = "Starting sensors";
     private bool _grouped;
 
-    public ChipCard Cpu { get; } = new(MachineProfile.CpuName, MachineProfile.CpuRole, Palette.Cpu) { Fourth = new("Threads over 90%", Palette.Cpu) };
-    public ChipCard Radeon { get; } = Gpu(MachineProfile.Radeon, Palette.Radeon);
-    public ChipCard GeForce { get; } = Gpu(MachineProfile.GeForce, Palette.GeForce);
+    /// <summary>Last launch failure. Shown with the alerts until the next launch.</summary>
+    public string Notice { get; set; } = "";
+
+    public ChipCard Cpu { get; } = new(MachineProfile.CpuName, MachineProfile.CpuRole, Palette.Cpu) { Fourth = new("Threads over 90%", Palette.Cpu), Tools = Tools.Cpu };
+    public ChipCard Radeon { get; } = Gpu(MachineProfile.Radeon, Palette.Radeon, Tools.Radeon);
+    public ChipCard GeForce { get; } = Gpu(MachineProfile.GeForce, Palette.GeForce, Tools.GeForce);
     public ThreadBars Threads { get; } = new();
     public Stat Ram { get; } = new("Physical", Palette.Neutral);
     public Stat Commit { get; } = new("Committed", Palette.Neutral);
     public Stat Vm { get; } = new("WSL2 and Docker", Palette.Neutral);
+    public ObservableCollection<Stat> Temperatures { get; } = [];
     public Stat[] Memory => [Ram, Commit, Vm];
     public ObservableCollection<DriveRow> Drives { get; } = [];
     public ObservableCollection<NetRow> Networks { get; } = [];
@@ -144,8 +150,8 @@ public sealed class MainViewModel : Observable
 
     public MainViewModel() => SortBy("Cpu");
 
-    private static ChipCard Gpu(GpuProfile p, Brush accent) =>
-        new(p.Name, p.Role, accent) { Engines = [.. p.Engines.Select(e => new Stat(e.Label, accent))] };
+    private static ChipCard Gpu(GpuProfile p, Brush accent, Tool[] tools) =>
+        new(p.Name, p.Role, accent) { Engines = [.. p.Engines.Select(e => new Stat(e.Label, accent))], Tools = tools };
 
     public void SortBy(string key)
     {
@@ -162,6 +168,7 @@ public sealed class MainViewModel : Observable
         UpdateGpu(Radeon, s.Gpus[0]);
         UpdateGpu(GeForce, s.Gpus[1]);
 
+        UpdateTemperatures(s);
         var m = s.Memory;
         double ram = m.Used / m.Total, commit = m.Commit / m.CommitLimit;
         Ram.Update($"{Fmt.Gib(m.Used)} of {Fmt.Gib(m.Total)} GB", ram, level: MachineProfile.Ram.Of(ram));
@@ -187,6 +194,27 @@ public sealed class MainViewModel : Observable
         UpdateAlerts(s, commit, ram);
         UpdateProcesses();
         Status = $"{s.Processes.Length} processes    Up {(int)s.Uptime.TotalDays}d {s.Uptime.Hours}h {s.Uptime.Minutes}m";
+    }
+
+    private void UpdateTemperatures(Snapshot s)
+    {
+        GpuReading r = s.Gpus[0], g = s.Gpus[1];
+        var at = 0;
+        Show("CPU", Palette.Cpu, s.Cpu.TempC, MachineProfile.CpuTemp);
+        Show("Liquid", Palette.Cpu, s.Liquid?.TempC, MachineProfile.Liquid, s.Liquid is { } l ? $"pump {l.PumpRpm} rpm" : "");
+        Show("R9700", Palette.Radeon, r.TempC, r.Profile.Core);
+        Show("R9700 hot spot", Palette.Radeon, r.HotSpotC, r.Profile.HotSpot);
+        Show("R9700 memory", Palette.Radeon, r.MemoryTempC, r.Profile.Memory);
+        Show("RTX 3060", Palette.GeForce, g.TempC, g.Profile.Core);
+        foreach (var d in s.DriveTemps) Show("Drive " + d.Letter, Palette.Neutral, d.TempC, d.Limits);
+        while (Temperatures.Count > at) Temperatures.RemoveAt(at);
+
+        void Show(string label, Brush accent, double? value, Limits limits, string note = "")
+        {
+            if (at == Temperatures.Count) Temperatures.Add(new(label, accent));
+            else if (Temperatures[at].Label != label) Temperatures[at] = new(label, accent);
+            Temperatures[at++].Update(Fmt.Num(value, "°"), note: note == "" ? $"warns at {limits.Warn:0}°" : note, level: limits.Of(value));
+        }
     }
 
     private void UpdateCpu(CpuReading c)
@@ -227,6 +255,8 @@ public sealed class MainViewModel : Observable
         var alerts = new List<Alert>();
         void Add(Level level, string text) { if (level != Level.Normal) alerts.Add(new(text, level)); }
         Add(MachineProfile.CpuTemp.Of(s.Cpu.TempC), $"CPU {s.Cpu.TempC:0}°");
+        Add(MachineProfile.Liquid.Of(s.Liquid?.TempC), $"Liquid {s.Liquid?.TempC:0}°");
+        foreach (var t in s.DriveTemps) Add(t.Limits.Of(t.TempC), $"Drive {t.Letter} {t.TempC:0}°");
         foreach (var g in s.Gpus)
         {
             Add(g.Profile.Core.Of(g.TempC), $"{g.Profile.Name} {g.TempC:0}°");
@@ -237,6 +267,7 @@ public sealed class MainViewModel : Observable
         Add(MachineProfile.Ram.Of(ram), $"RAM {ram:P0} used");
         Add(MachineProfile.Commit.Of(commit), $"Commit charge {commit:P0} of limit");
         foreach (var d in s.Drives) Add(MachineProfile.DiskFreeFraction.Of(d.Free / d.Total), $"{d.Letter} {Fmt.Gb(d.Free)} free");
+        if (Notice != "") alerts.Add(new(Notice, Level.Warning));
         foreach (var p in s.Problems) alerts.Add(new(p, Level.Warning));
         alerts = [.. alerts.OrderByDescending(a => a.Level)];
         if (alerts.SequenceEqual(Alerts)) return;
@@ -249,7 +280,7 @@ public sealed class MainViewModel : Observable
         if (_last is null) return;
         IEnumerable<ProcReading> all = _last.Processes;
         if (_grouped)
-            all = all.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Select(g => new ProcReading(0, g.Key,
+            all = all.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Select(g => new ProcReading(g.MaxBy(p => p.Cpu)!.Pid, g.Key,
                 g.Count() > 1 ? $"{g.Count()} processes" : g.First().Detail, g.Sum(p => p.Cpu),
                 [Math.Min(100, g.Sum(p => p.Gpu[0])), Math.Min(100, g.Sum(p => p.Gpu[1]))],
                 [g.Sum(p => p.Vram[0]), g.Sum(p => p.Vram[1])], g.Sum(p => p.Ram), g.Sum(p => p.IoBps)));
@@ -264,6 +295,7 @@ public sealed class MainViewModel : Observable
         for (var i = 0; i < top.Count; i++)
         {
             var (row, p) = (Processes[i], top[i]);
+            row.Pid = p.Pid;
             row.Name = p.Name;
             row.Detail = p.Detail;
             row.Cpu = Fmt.Pct(p.Cpu);

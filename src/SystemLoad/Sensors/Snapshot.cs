@@ -7,6 +7,8 @@ public sealed record GpuReading(
     double? Watts, double? LimitWatts, double? Mhz, double? FanRpm, double? FanPercent,
     double VramUsed, double VramTotal, IReadOnlyDictionary<string, double> Engines);
 
+public sealed record LiquidReading(double TempC, int PumpRpm);
+public sealed record DriveTemp(string Letter, double TempC, Limits Limits);
 public sealed record MemoryReading(double Used, double Total, double Commit, double CommitLimit, double VmBytes);
 public sealed record DriveReading(string Letter, string Label, double Free, double Total, double ReadBps, double WriteBps, double Active);
 public sealed record NetReading(string Name, long LinkBps, double DownBps, double UpBps);
@@ -15,4 +17,4 @@ public sealed record ProcReading(int Pid, string Name, string Detail, double Cpu
 
 public sealed record Snapshot(
     DateTime Time, CpuReading Cpu, GpuReading[] Gpus, MemoryReading Memory, DriveReading[] Drives,
-    NetReading[] Networks, ProcReading[] Processes, TimeSpan Uptime, string[] Problems);
+    NetReading[] Networks, ProcReading[] Processes, TimeSpan Uptime, LiquidReading? Liquid, DriveTemp[] DriveTemps, string[] Problems);

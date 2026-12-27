@@ -18,7 +18,7 @@ public partial class App : Application
             Thread.Sleep(1000);
             var snapshot = sampler.Sample();
             var raw = (sampler.Vendor(0) as Adl)?.Raw().ToDictionary(x => x.Id, x => x.Value);
-            File.WriteAllText(dump, JsonSerializer.Serialize(new { snapshot, radeonRaw = raw, timingsMs = sampler.Timings },
+            File.WriteAllText(dump, JsonSerializer.Serialize(new { snapshot, radeonRaw = raw, timingsMs = sampler.Timings, missingTools = Tools.Missing },
                 new JsonSerializerOptions { WriteIndented = true }));
             Shutdown();
             return;

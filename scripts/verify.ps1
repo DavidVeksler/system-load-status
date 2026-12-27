@@ -2,7 +2,8 @@
 $ErrorActionPreference = 'Stop'
 $project = Join-Path $PSScriptRoot '..\src\SystemLoad'
 $out = Join-Path $PSScriptRoot '..\artifacts\verify'
-dotnet build $project -c Release -v q --nologo -o $out
+# Build servers would outlive this script and keep a piped "git push" waiting on their output handles.
+dotnet build $project -c Release -v q --nologo -o $out --disable-build-servers
 if ($LASTEXITCODE) { throw 'Build failed' }
 
 $json = Join-Path $out 'reading.json'

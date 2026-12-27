@@ -50,6 +50,27 @@
       <Setter Property="Template" Value="{StaticResource FlatTemplate}"/><Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     </Style>
+    <Style x:Key="ToolsButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Padding" Value="8,2"/><Setter Property="Margin" Value="8,-2,-8,-2"/>
+      <Setter Property="ToolTip" Value="Open in another app"/>
+      <Setter Property="ContentTemplate"><Setter.Value><DataTemplate>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Open in" FontSize="12"/><TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="9" Margin="6,2,0,0"/>
+        </StackPanel>
+      </DataTemplate></Setter.Value></Setter>
+      <Setter Property="Content" Value="Open in"/>
+    </Style>
+    <Style TargetType="ContextMenu">
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu">
+        <Border Background="{x:Static ui:Palette.Raised}" BorderBrush="#4a4a4a" BorderThickness="1" CornerRadius="6" Padding="4"><ItemsPresenter/></Border>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="MenuItem">
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem">
+        <Border x:Name="B" Background="Transparent" CornerRadius="4" Padding="12,6"><TextBlock Text="{TemplateBinding Header}"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="B" Property="Background" Value="#3d3d3d"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style TargetType="ToggleButton">
       <Setter Property="Template" Value="{StaticResource FlatTemplate}"/><Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Padding" Value="10,4"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>

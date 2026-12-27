@@ -45,6 +45,8 @@ internal static unsafe partial class Native
     [LibraryImport("ntdll.dll")] public static partial int NtQueryInformationProcess(nint process, int cls, void* buffer, uint size, out uint needed);
     [LibraryImport("kernel32.dll")] public static partial nint OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, int pid);
     [LibraryImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool CloseHandle(nint handle);
+    [LibraryImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool QueryFullProcessImageNameW(nint process, uint flags, char* path, ref uint length);
     [LibraryImport("kernel32.dll")] public static partial nint LocalFree(nint p);
     [LibraryImport("kernel32.dll", EntryPoint = "K32GetPerformanceInfo")]
     [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetPerformanceInfo(out PerformanceInfo info, uint size);

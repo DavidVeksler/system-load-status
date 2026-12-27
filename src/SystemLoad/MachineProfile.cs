@@ -23,6 +23,9 @@ public static class MachineProfile
     // The 5950X throttles at 90 C.
     public static readonly Limits CpuTemp = new(82, 88);
 
+    // NZXT rates Kraken coolant to 60 C.
+    public static readonly Limits Liquid = new(50, 57);
+
     public static readonly GpuProfile Radeon = new(0x1002, "Radeon AI PRO R9700", "Compute",
         new(85, 95), new(98, 108), new(95, 105),
         [("Core", "3D / Compute"), ("Codec", "Video"), ("Copy", "Copy")]);
