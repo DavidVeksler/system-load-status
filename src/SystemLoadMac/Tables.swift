@@ -3,10 +3,11 @@ import SwiftUI
 
 struct AgentTable: View {
     let rows: [AgentReading]
+    @State private var selection: String?
     @State private var sort = [KeyPathComparator(\AgentReading.cpuOrder, order: .reverse)]
 
     var body: some View {
-        Table(rows.sorted(using: sort), sortOrder: $sort) {
+        Table(rows.sorted(using: sort), selection: $selection, sortOrder: $sort) {
             TableColumn("Agent", value: \.name)
             TableColumn("Root PID", value: \.pid) { Text(String($0.pid)).monospacedDigit() }
                 .width(min: 66, ideal: 90)
@@ -17,6 +18,7 @@ struct AgentTable: View {
             TableColumn("Resident Memory", value: \.residentMemory) { Text(bytes($0.residentMemory)).monospacedDigit() }
                 .width(min: 120, ideal: 155)
         }
+        .activityMonitorActions(for: String.self)
         .overlay {
             if rows.isEmpty {
                 ContentUnavailableView("No agents detected", systemImage: "chevron.left.forwardslash.chevron.right")
@@ -28,6 +30,7 @@ struct AgentTable: View {
 
 struct ProcessTable: View {
     let rows: [ProcessReading]
+    @State private var selection: Int32?
     @State private var sort = [KeyPathComparator(\ProcessReading.cpuOrder, order: .reverse)]
     @State private var search = ""
 
@@ -39,7 +42,7 @@ struct ProcessTable: View {
             }
             .padding(9)
             Divider()
-            Table(filtered.sorted(using: sort), sortOrder: $sort) {
+            Table(filtered.sorted(using: sort), selection: $selection, sortOrder: $sort) {
                 TableColumn("Process", value: \.name)
                 TableColumn("PID", value: \.id) { Text(String($0.id)).monospacedDigit() }
                     .width(min: 64, ideal: 85)
@@ -50,6 +53,7 @@ struct ProcessTable: View {
                 TableColumn("Resident Memory", value: \.residentMemory) { Text(bytes($0.residentMemory)).monospacedDigit() }
                     .width(min: 120, ideal: 155)
             }
+            .activityMonitorActions(for: Int32.self)
         }
         .tableFooter("CPU is relative to one core. Process names are executable names.")
     }
@@ -63,11 +67,12 @@ struct ProcessTable: View {
 struct ListenerTable: View {
     @State private var rows: [Listener]?
     @State private var showAll = false
+    @State private var selection: String?
     @State private var sort = [KeyPathComparator(\Listener.name)]
     @State private var loaded = false
 
     var body: some View {
-        Table((rows ?? []).filter { showAll || $0.developer }.sorted(using: sort), sortOrder: $sort) {
+        Table(visibleRows, selection: $selection, sortOrder: $sort) {
             TableColumn("Process", value: \.name)
             TableColumn("PID", value: \.pid) { Text(String($0.pid)).monospacedDigit() }
                 .width(min: 60, ideal: 75)
@@ -77,6 +82,25 @@ struct ListenerTable: View {
             }
             .width(min: 120, ideal: 170)
             TableColumn("Working Folder", value: \.folderName)
+        }
+        .contextMenu(forSelectionType: String.self) { ids in
+            if let row = listener(in: ids) {
+                if let url = row.localURL {
+                    Button("Open Local Address") { NSWorkspace.shared.open(url) }
+                }
+                if let folder = row.folder {
+                    Button("Open Working Folder") {
+                        NSWorkspace.shared.open(URL(fileURLWithPath: folder, isDirectory: true))
+                    }
+                }
+            }
+        } primaryAction: { ids in
+            guard let row = listener(in: ids) else { return }
+            if let url = row.localURL {
+                NSWorkspace.shared.open(url)
+            } else if let folder = row.folder {
+                NSWorkspace.shared.open(URL(fileURLWithPath: folder, isDirectory: true))
+            }
         }
         .overlay {
             if !loaded {
@@ -105,11 +129,20 @@ struct ListenerTable: View {
             }
         }
     }
+
+    private var visibleRows: [Listener] {
+        (rows ?? []).filter { showAll || $0.developer }.sorted(using: sort)
+    }
+
+    private func listener(in ids: Set<String>) -> Listener? {
+        visibleRows.first { ids.contains($0.id) }
+    }
 }
 
 struct CheckoutTable: View {
     let primary: Bool
     @State private var rows: [Checkout] = []
+    @State private var selection: String?
     @State private var sort = [KeyPathComparator(\Checkout.displayName)]
     @State private var requestedRefresh = 0
     @State private var loaded = false
@@ -117,19 +150,29 @@ struct CheckoutTable: View {
     @State private var failed = false
 
     var body: some View {
-        Table(rows.filter { $0.primary == primary }.sorted(using: sort), sortOrder: $sort) {
+        Table(rows.filter { $0.primary == primary }.sorted(using: sort), selection: $selection, sortOrder: $sort) {
             TableColumn(primary ? "Repository" : "Checkout", value: \.displayName) { row in
-                Button(row.displayName) { NSWorkspace.shared.open(URL(fileURLWithPath: row.path, isDirectory: true)) }
-                    .buttonStyle(.link)
+                Text(row.displayName)
+                    .lineLimit(1)
+                    .truncationMode(.head)
                     .help(row.path)
             }
+            .width(min: 225, ideal: 360)
             TableColumn("Branch", value: \.branch)
+                .width(min: 90, ideal: 150)
             TableColumn("Commit", value: \.commit) { Text($0.commit).monospaced() }
                 .width(min: 75, ideal: 95)
             TableColumn("Working Tree", value: \.status)
                 .width(min: 100, ideal: 120)
             TableColumn("Upstream", value: \.divergence)
                 .width(min: 80, ideal: 100)
+        }
+        .contextMenu(forSelectionType: String.self) { ids in
+            if let url = checkoutURL(for: ids) {
+                Button("Open in Finder") { NSWorkspace.shared.open(url) }
+            }
+        } primaryAction: { ids in
+            if let url = checkoutURL(for: ids) { NSWorkspace.shared.open(url) }
         }
         .overlay {
             if loading && !loaded {
@@ -140,11 +183,12 @@ struct CheckoutTable: View {
                 ContentUnavailableView(primary ? "No repositories found" : "No linked worktrees found", systemImage: "folder")
             }
         }
-        .tableFooter("~/Projects · Upstream status uses local refs") {
+        .tableFooter("~/Projects · Double-click to open in Finder · Upstream uses local refs") {
             Button("Refresh", systemImage: "arrow.clockwise") { requestedRefresh += 1 }
                 .controlSize(.small)
                 .disabled(loading)
         }
+        .onChange(of: primary) { selection = nil }
         .task(id: requestedRefresh) {
             loading = true
             let scan = Task.detached(priority: .utility) { Developer.checkouts() }
@@ -159,6 +203,10 @@ struct CheckoutTable: View {
             rows = result ?? []
             loaded = true
         }
+    }
+
+    private func checkoutURL(for ids: Set<String>) -> URL? {
+        rows.first { $0.primary == primary && ids.contains($0.id) }?.finderURL
     }
 }
 
@@ -176,6 +224,16 @@ private extension Listener {
 }
 
 private extension View {
+    func activityMonitorActions<ID: Hashable>(for type: ID.Type) -> some View {
+        contextMenu(forSelectionType: type) { ids in
+            if !ids.isEmpty {
+                Button("Open Activity Monitor") { MacTool.activityMonitor.open() }
+            }
+        } primaryAction: { ids in
+            if !ids.isEmpty { MacTool.activityMonitor.open() }
+        }
+    }
+
     func tableFooter(_ note: String, @ViewBuilder control: () -> some View = { EmptyView() }) -> some View {
         VStack(spacing: 0) {
             self

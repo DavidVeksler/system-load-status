@@ -17,3 +17,24 @@ done
 /usr/bin/plutil -extract processes.0.id raw -expect integer "$sample" > /dev/null
 /usr/bin/plutil -extract storage.available raw -expect integer "$sample" > /dev/null
 echo "macOS build, signature and sensor smoke check passed."
+
+# Codex worktrees often share a checkout basename. Also cover a symlink in Projects.
+projects="$scratch/Projects"
+repo="$projects/Example"
+mkdir -p "$projects"
+git -c init.defaultBranch=main init -q "$repo"
+git -C "$repo" -c core.hooksPath=/dev/null -c commit.gpgsign=false \
+    -c user.name=QA -c user.email=qa@example.invalid commit --allow-empty -qm Baseline
+ln -s Example "$projects/Alias"
+for checkout in alpha/group bravo/group charlie delta; do
+    git -C "$repo" worktree add --quiet --detach "$scratch/$checkout/Example"
+done
+touch "$scratch/bravo/group/Example/untracked"
+git -C "$repo" worktree lock "$scratch/charlie/Example"
+mv "$scratch/charlie/Example" "$scratch/missing-locked"
+mv "$scratch/delta/Example" "$scratch/missing-prunable"
+source_dir="$root/src/SystemLoadMac"
+xcrun swiftc -swift-version 6 -parse-as-library -import-objc-header "$source_dir/DarwinBridge.h" \
+    "$source_dir/Developer.swift" "$root/tests/SystemLoadMac/CheckoutSmoke.swift" -o "$scratch/checkout-smoke"
+"$scratch/checkout-smoke" "$projects"
+echo "Worktree identity and status smoke check passed."

@@ -21,10 +21,11 @@ struct Dashboard: View {
         VStack(spacing: 14) {
             topBar
             HStack(spacing: 14) {
-                loadCard("CPU", icon: "cpu", color: cpuColor, points: monitor.cpuHistory) {
+                loadCard("CPU", icon: "cpu", color: cpuColor, points: monitor.cpuHistory, tool: .activityMonitor) {
                     coreMeters(monitor.latest?.cores ?? [])
                 }
-                loadCard("Apple GPU", icon: "square.stack.3d.up", color: gpuColor, points: monitor.gpuHistory) {
+                loadCard("Apple GPU", icon: "square.stack.3d.up", color: gpuColor, points: monitor.gpuHistory,
+                         tool: .activityMonitor, extraTools: [.systemInformation]) {
                     gpuMeters
                 }
             }
@@ -88,7 +89,8 @@ struct Dashboard: View {
     }
 
     private func loadCard<Detail: View>(_ title: String, icon: String, color: Color,
-                                        points: [Monitor.Point], @ViewBuilder detail: () -> Detail) -> some View {
+                                        points: [Monitor.Point], tool: MacTool, extraTools: [MacTool] = [],
+                                        @ViewBuilder detail: () -> Detail) -> some View {
         let value = points.last?.value
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -98,6 +100,7 @@ struct Dashboard: View {
                 Text("5 min history")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                ToolMenu(tools: [tool] + extraTools, section: title)
             }
             HStack(spacing: 16) {
                 Text(percent(value))
@@ -117,6 +120,8 @@ struct Dashboard: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .panel()
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { tool.open() }
     }
 
     private func coreMeters(_ cores: [Double?]) -> some View {
@@ -161,14 +166,14 @@ struct Dashboard: View {
         return metricCard("Unified Memory", icon: "memorychip", value: used.map { gib($0) + " used" },
                           subtitle: total.map { gib($0) + " total" } ?? "Physical memory",
                           hint: sample?.compressedMemory.map { gib($0) + " compressed" },
-                          progress: fraction(used, total))
+                          progress: fraction(used, total), tool: .activityMonitor)
     }
 
     private var storageCard: some View {
         let storage = monitor.latest?.storage
         return metricCard("Storage", icon: "internaldrive", value: storage.map { bytes($0.available) + " free" },
                           subtitle: storage.map { bytes($0.capacity) + " capacity" } ?? "Startup volume",
-                          progress: fraction(storage.map { $0.capacity - min($0.capacity, $0.available) }, storage?.capacity))
+                          progress: fraction(storage.map { $0.capacity - min($0.capacity, $0.available) }, storage?.capacity), tool: .diskUtility)
     }
 
     private var networkCard: some View {
@@ -178,22 +183,27 @@ struct Dashboard: View {
         let names = interfaces.map(\.id).joined(separator: ", ")
         return metricCard("Network", icon: "network", value: rates.isEmpty ? nil : "↓ " + rate(rates.reduce(0, +)),
                           subtitle: sent.isEmpty ? "Active interfaces" : "↑ " + rate(sent.reduce(0, +)),
-                          hint: names.isEmpty ? nil : names)
+                          hint: names.isEmpty ? nil : names, tool: .networkSettings, extraTools: [.activityMonitor])
     }
 
     private var batteryCard: some View {
         let battery = monitor.latest?.battery
         return metricCard("Battery", icon: "battery.75percent", value: battery.map { percent($0.level) },
                           subtitle: battery.map { $0.charging ? "Charging" : $0.source } ?? "Internal battery",
-                          progress: battery?.level)
+                          progress: battery?.level, tool: .batterySettings)
     }
 
     private func metricCard(_ title: String, icon: String, value: String?, subtitle: String,
-                            hint: String? = nil, progress: Double? = nil) -> some View {
+                            hint: String? = nil, progress: Double? = nil, tool: MacTool,
+                            extraTools: [MacTool] = []) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Label(title, systemImage: icon)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
+            HStack {
+                Label(title, systemImage: icon)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                ToolMenu(tools: [tool] + extraTools, section: title)
+            }
             Text(value ?? "—")
                 .font(.system(size: 19, weight: .medium, design: .monospaced))
                 .lineLimit(1)
@@ -215,6 +225,8 @@ struct Dashboard: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .panel()
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { tool.open() }
     }
 }
 

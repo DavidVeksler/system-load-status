@@ -35,8 +35,12 @@ struct Checkout: Identifiable, Sendable {
     var status = "Unavailable"
     var divergence = ""
     var id: String { path }
-    var displayName: String {
-        primary ? repository : repository + " / " + URL(fileURLWithPath: path).lastPathComponent
+    var location = ""
+    var canOpen = false
+    var displayName: String { primary ? repository : "\(repository) · \(location)" }
+
+    var finderURL: URL? {
+        canOpen ? URL(fileURLWithPath: path, isDirectory: true) : nil
     }
 }
 
@@ -76,31 +80,40 @@ enum Developer {
         return rows.values.sorted { ($0.name.lowercased(), $0.endpoint, $0.pid) < ($1.name.lowercased(), $1.endpoint, $1.pid) }
     }
 
-    static func checkouts() -> [Checkout]? {
+    static func checkouts(root: URL = projectRoot) -> [Checkout]? {
         guard let folders = try? FileManager.default.contentsOfDirectory(
-            at: projectRoot, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles
+            at: root, includingPropertiesForKeys: nil, options: .skipsHiddenFiles
         ) else { return nil }
         var rows: [Checkout] = []
-        for folder in folders {
+        var seen: Set<String> = []
+        let projectFolders = folders.sorted { $0.path < $1.path }
+        for folder in projectFolders {
             guard !Task.isCancelled else { return nil }
             var isDirectory: ObjCBool = false
             guard FileManager.default.fileExists(atPath: folder.appending(path: ".git").path, isDirectory: &isDirectory),
                   isDirectory.boolValue,
                   let list = git(folder.path, ["worktree", "list", "--porcelain", "-z"]) else { continue }
-            for (index, entry) in list.components(separatedBy: "\0\0").filter({ !$0.isEmpty }).enumerated() {
+            let entries = list.components(separatedBy: "\0\0").filter { !$0.isEmpty }
+            let primaryPath = entries.first?.split(separator: "\0").first?.dropFirst("worktree ".count)
+            let repository = primaryPath.map { URL(fileURLWithPath: String($0)).lastPathComponent }
+                ?? folder.lastPathComponent
+            for (index, entry) in entries.enumerated() {
                 guard !Task.isCancelled else { return nil }
                 let fields = entry.split(separator: "\0")
                 guard let location = fields.first, location.hasPrefix("worktree ") else { continue }
                 let path = String(location.dropFirst("worktree ".count))
+                let url = URL(fileURLWithPath: path, isDirectory: true)
+                guard seen.insert(url.resolvingSymlinksInPath().path).inserted else { continue }
                 let branch = fields.first { $0.hasPrefix("branch refs/heads/") }?.dropFirst("branch refs/heads/".count)
                 let commit = fields.first { $0.hasPrefix("HEAD ") }?.dropFirst(5).prefix(8)
-                var row = Checkout(path: path, repository: folder.lastPathComponent,
+                var row = Checkout(path: path, repository: repository,
                                    branch: branch.map(String.init) ?? "Detached",
                                    commit: commit.map(String.init) ?? "", primary: index == 0)
                 if fields.contains(where: { $0 == "prunable" || $0.hasPrefix("prunable ") }) {
                     row.status = "Prunable"
                 } else if let status = git(path, ["status", "--porcelain=v2", "--branch", "-z",
                                                   "--no-renames", "--untracked-files=normal", "--ignore-submodules=all"]) {
+                    row.canOpen = true
                     let entries = status.split(separator: "\0")
                     let changed = entries.count { !$0.hasPrefix("# ") }
                     row.status = changed == 0 ? "Clean" : "\(changed) changed"
@@ -109,14 +122,37 @@ enum Developer {
                             .replacingOccurrences(of: "+", with: "↑").replacingOccurrences(of: "-", with: "↓")
                     }
                 }
+                if row.status == "Unavailable", !FileManager.default.fileExists(atPath: path) {
+                    row.status = "Missing"
+                }
                 if fields.contains(where: { $0 == "locked" || $0.hasPrefix("locked ") }) {
                     row.status += " · Locked"
                 }
                 rows.append(row)
             }
         }
+        identifyLocations(in: &rows)
         return rows.sorted { ($0.status == "Clean" ? 1 : 0, $0.repository, $0.path) <
             ($1.status == "Clean" ? 1 : 0, $1.repository, $1.path) }
+    }
+
+    private static func identifyLocations(in rows: inout [Checkout]) {
+        let parts = rows.map { $0.path.split(separator: "/") }
+        let worktreeIndices = rows.indices.filter { !rows[$0].primary }
+        let groups = Dictionary(grouping: worktreeIndices) {
+            [rows[$0].repository, String(parts[$0].last ?? "")]
+        }
+        for indices in groups.values {
+            for index in indices {
+                let path = parts[index]
+                let length = (1...max(1, path.count)).first { length in
+                    !indices.contains { peer in
+                        peer != index && parts[peer].suffix(length).elementsEqual(path.suffix(length))
+                    }
+                }
+                rows[index].location = length.map { path.suffix($0).joined(separator: "/") } ?? rows[index].path
+            }
+        }
     }
 
     private static func git(_ folder: String, _ args: [String]) -> String? {

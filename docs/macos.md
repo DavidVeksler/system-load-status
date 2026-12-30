@@ -19,10 +19,12 @@ From the repository, `./scripts/run-mac.sh` builds and opens `publish/System Loa
 
 The first sample establishes a baseline for CPU and network deltas. The dashboard refreshes about every two seconds and holds five minutes of CPU and GPU history. Per-process GPU usage, temperatures in degrees, package wattage and fan speeds are outside the readings collected by this app.
 
+Double-click a dashboard card to open its default tool. CPU, GPU and Unified Memory open Activity Monitor. Storage opens Disk Utility. Network and Battery open their System Settings panes. The ellipsis menu on each card lists its tools.
+
 ## Developer panes
 
 **Agents** groups processes by the nearest recognized agent family in their live ancestry. Nested agents from another family get their own row. Claude Code executables are recognized separately from the Claude desktop app. When the ChatGPT desktop app has embedded Codex helpers, its row includes shared desktop overhead. The monitor can keep attributing a previously seen child after its parent exits. Identification uses executable names and process birth times. It does not read command lines, environments or session contents. Some editor extensions run inside generic executables and may appear only in **Processes**.
 
 **Dev Servers** lists accessible TCP listeners and their working folders. It refreshes every five seconds while open. The default filter uses common runtimes, ports and folders below `~/Projects`. **Show all listeners** expands the list. Local links use the port to guess HTTP or HTTPS.
 
-**Repositories** and **Worktrees** read Git metadata for primary repositories directly under `~/Projects` and linked checkouts registered with them. They show the branch, commit, changed entries and divergence from the local upstream ref. The first visit starts a local scan. **Refresh** reruns it. Clicking a repository or worktree name opens its checkout in Finder.
+**Repositories** and **Worktrees** read Git metadata for primary repositories directly under `~/Projects` and linked checkouts registered with them. They show the branch, commit, changed entries and divergence from the local upstream ref. The first visit starts a local scan. **Refresh** reruns it. Double-click a repository or worktree row to open it in Finder. Worktrees with the same folder name show enough of the directory path to tell them apart. Double-clicking an agent or process row opens Activity Monitor. A dev server row opens its local address or working folder when available.
