@@ -30,7 +30,7 @@ public sealed class AgentsModel : Observable
     private const int MaxChildren = 8;
     private readonly HashSet<string> _expanded = [];
     private Snapshot? _last;
-    private string _sort = "Cpu", _summary = "", _excluded = "", _tip = "";
+    private string _summary = "", _excluded = "", _tip = "";
     private bool _visible, _showExcluded;
 
     public Stat Cpu { get; } = new("CPU", Palette.Cpu);
@@ -40,7 +40,7 @@ public sealed class AgentsModel : Observable
     public Stat GeForceVram { get; } = new("RTX 3060 VRAM", Palette.GeForce);
     public Stat Ram { get; } = new("RAM", Palette.Neutral);
     public Stat[] Totals => [Cpu, Radeon, RadeonVram, GeForce, GeForceVram, Ram];
-    public SortColumn[] Columns { get; } = MainViewModel.NewColumns();
+    public SortColumn[] Columns { get; }
     public ObservableCollection<AgentLine> Lines { get; } = [];
     public string Summary { get => _summary; private set => Set(ref _summary, value); }
     public string SummaryTip { get => _tip; private set => Set(ref _tip, value); }
@@ -51,13 +51,12 @@ public sealed class AgentsModel : Observable
     /// <summary>Set by the pane. A hidden pane costs nothing to update.</summary>
     public bool Visible { get => _visible; set { _visible = value; Refresh(); } }
 
-    public AgentsModel() => SortBy("Cpu");
-
-    public void SortBy(string key)
+    public TableSort Sort { get; }
+    public AgentsModel()
     {
-        _sort = key;
-        foreach (var c in Columns) c.Arrow = c.Key == key ? "\uE70D" : "";
-        Refresh();
+        Sort = new(Refresh);
+        Columns = MainViewModel.NewColumns(Sort);
+        Sort.Select("Cpu");
     }
 
     public void Toggle(string key)
@@ -96,9 +95,17 @@ public sealed class AgentsModel : Observable
         SummaryTip = Summary + "\n" + Excluded;
 
         var at = 0;
-        var value = ProcRow.Value(_sort);
+        var value = ProcRow.Value(Sort.Key);
         // Sorting by the smoothed load keeps rows from trading places every second.
-        foreach (var a in agents.OrderByDescending(a => _sort == "Cpu" ? Math.Round(a.RecentCpu, 1) : value(a.Total)).ThenBy(a => a.State).ThenBy(a => a.Title))
+        var ordered = Sort.Key switch
+        {
+            "Name" => Sort.Order(agents, a => a.Title),
+            "State" => Sort.Order(agents, a => Describe(a.State).Item1),
+            "Time" => Sort.Order(agents, a => a.Running),
+            "Count" => Sort.Order(agents, a => a.Processes.Length),
+            _ => Sort.Order(agents, a => Sort.Key == "Cpu" ? Math.Round(a.RecentCpu, 1) : value(a.Total))
+        };
+        foreach (var a in ordered.ThenBy(a => a.State).ThenBy(a => a.Title))
             Show(a);
         if (reading.Unattributed is { } rest) Show(rest);
         while (Lines.Count > at) Lines.RemoveAt(Lines.Count - 1);
@@ -133,7 +140,7 @@ public sealed class AgentsModel : Observable
             line.Count = $"{a.Processes.Length}";
             line.Tip = string.Join("\n", new[] { a.Title, a.Folder, tip }.Where(x => x != ""));
             if (!open) return;
-            var children = a.Processes.OrderByDescending(value).ThenByDescending(p => p.Cpu).ThenByDescending(p => p.Ram).ToArray();
+            var children = Sort.Processes(a.Processes).ToArray();
             foreach (var p in children.Take(MaxChildren)) Child(p, p.Name, p.Detail);
             var others = children.Skip(MaxChildren).ToArray();
             if (others.Length == 0) return;

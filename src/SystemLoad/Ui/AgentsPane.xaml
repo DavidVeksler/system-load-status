@@ -18,13 +18,20 @@
         <Style.Triggers><DataTrigger Binding="{Binding ShowExcluded}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
       </Style></TextBlock.Style>
     </TextBlock>
+    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" ToolTip="{Binding SummaryTip}"/>
     <Grid DockPanel.Dock="Top" Margin="0,0,8,2">
       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="686"/></Grid.ColumnDefinitions>
-      <TextBlock Style="{StaticResource Muted}" Text="{Binding Summary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding SummaryTip}"/>
+      <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="114"/><ColumnDefinition/><ColumnDefinition Width="58"/><ColumnDefinition Width="60"/></Grid.ColumnDefinitions>
+        <Button Margin="18,0,0,0" Style="{StaticResource SortHeader}" Content="Status" Command="{Binding Sort[State]}"/>
+        <Button Grid.Column="1" Style="{StaticResource SortHeader}" Content="Agent" Command="{Binding Sort[Name]}"/>
+        <Button Grid.Column="2" Style="{StaticResource SortHeader}" Content="Time" Command="{Binding Sort[Time]}" HorizontalContentAlignment="Right"/>
+        <Button Grid.Column="3" Style="{StaticResource SortHeader}" Content="Proc" Command="{Binding Sort[Count]}" HorizontalContentAlignment="Right"/>
+      </Grid>
       <ItemsControl Grid.Column="1" ItemsSource="{Binding Columns}" Focusable="False">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate><DataTemplate>
-          <Button Width="98" Padding="4,4,0,4" HorizontalContentAlignment="Right" Click="OnSort" Tag="{Binding Key}" ToolTip="{Binding Tip}">
+          <Button Width="98" Padding="4,4,0,4" HorizontalContentAlignment="Right" Command="{Binding}" ToolTip="{Binding Tip}">
             <StackPanel Orientation="Horizontal">
               <TextBlock Style="{StaticResource Icon}" Text="{Binding Arrow}" FontSize="9" Margin="0,1,5,0"/>
               <Ellipse x:Name="Dot" Width="7" Height="7" Fill="{Binding Dot}" Margin="0,1,5,0"/>

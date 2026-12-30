@@ -50,6 +50,19 @@
       <Setter Property="Template" Value="{StaticResource FlatTemplate}"/><Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     </Style>
+    <Style x:Key="SortHeader" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Padding" Value="0,3"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="ContentTemplate">
+        <Setter.Value><DataTemplate>
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" FontSize="9" Margin="3,1,0,0"
+                       Text="{Binding Command.Arrow, RelativeSource={RelativeSource AncestorType=Button}}"/>
+            <TextBlock Style="{StaticResource Muted}" Text="{Binding}" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+        </DataTemplate></Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="ToolsButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="Padding" Value="8,2"/><Setter Property="Margin" Value="8,-2,-8,-2"/>
       <Setter Property="ToolTip" Value="Open in another app"/>

@@ -145,7 +145,8 @@ public sealed unsafe class Sampler : IDisposable
             // stalled queue as 100% busy while the chip idles at a few watts. Windows is only the fallback.
             engines["Core"] = v.Load ?? Math.Max(engines.GetValueOrDefault("3D"), engines.GetValueOrDefault("Compute"));
             // Load is the busiest engine, so an NVENC or compute job is not hidden behind an idle 3D engine.
-            var load = gpu.Profile.Engines.Max(e => engines.GetValueOrDefault(e.Key));
+            var load = gpu.Profile.Engines.Where(e => e.Key is not ("3D" or "Compute"))
+                .Max(e => engines.GetValueOrDefault(e.Key));
             return new GpuReading(gpu.Profile, load, v.TempC, v.HotSpotC, v.MemoryTempC, v.Watts, v.LimitWatts,
                 v.Mhz, v.FanRpm, v.FanPercent, used[i], gpu.Adapter?.Vram ?? 0, engines);
         }).ToArray();

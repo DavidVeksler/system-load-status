@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Media;
+using System.Windows.Input;
 using SystemLoad.Sensors;
 
 namespace SystemLoad.Ui;
@@ -22,20 +23,26 @@ public sealed class Stat(string label, Brush accent) : Observable
 {
     private string _value = "", _note = "";
     private double _fraction;
-    private Level _level;
     public string Label { get; } = label;
     public Brush Accent { get; } = accent;
     public string Value { get => _value; private set => Set(ref _value, value); }
+    private Brush _noteInk = Palette.Muted;
+    public Brush NoteInk { get => _noteInk; private set => Set(ref _noteInk, value); }
     public string Note { get => _note; private set => Set(ref _note, value); }
     public double Fraction { get => _fraction; private set => Set(ref _fraction, value); }
+    private Brush _ink = Palette.Ink;
+    public Brush Ink { get => _ink; set => Set(ref _ink, value); }
+    private Level _level;
     public Level Level { get => _level; private set => Set(ref _level, value); }
 
-    public void Update(string value, double fraction = 0, string note = "", Level level = Level.Normal)
+    public void Update(string value, double fraction = 0, string note = "", Level level = Level.Normal, Level noteLevel = Level.Normal)
     {
         Value = value;
         Fraction = fraction;
         Note = note;
         Level = level;
+        Ink = Palette.For(level, Palette.Ink);
+        NoteInk = Palette.For(noteLevel, Palette.Muted);
     }
 }
 
@@ -46,6 +53,8 @@ public sealed class ChipCard(string name, string role, Brush accent) : Observabl
     public string Name { get; } = name;
     public string Role { get; } = role;
     public Brush Accent { get; } = accent;
+    private Brush _loadBrush = Palette.Ink;
+    public Brush LoadBrush { get => _loadBrush; set => Set(ref _loadBrush, value); }
     public string Load { get => _load; set => Set(ref _load, value); }
     public string Busiest { get => _busiest; set => Set(ref _busiest, value); }
     public Sparkline History { get; } = new() { Accent = accent, Top = 100 };
@@ -63,13 +72,15 @@ public sealed class DriveRow(string letter) : Observable
 {
     private string _label = "", _free = "", _activity = "", _tip = "";
     private double _fraction;
-    private Level _level;
     public string Letter { get; } = letter;
     public string Label { get => _label; set => Set(ref _label, value); }
     public string Free { get => _free; set => Set(ref _free, value); }
     public string Activity { get => _activity; set => Set(ref _activity, value); }
     public string Tip { get => _tip; set => Set(ref _tip, value); }
     public double Fraction { get => _fraction; set => Set(ref _fraction, value); }
+    private Brush _ink = Palette.Ink;
+    public Brush Ink { get => _ink; set => Set(ref _ink, value); }
+    private Level _level;
     public Level Level { get => _level; set => Set(ref _level, value); }
 }
 
@@ -125,8 +136,39 @@ public sealed record Alert(string Text, Level Level)
     public Brush Brush => Palette.For(Level, Palette.Muted);
 }
 
-public sealed class SortColumn(string key, string title, Brush? dot, string? tip = null) : Observable
+public sealed class TableSort(Action changed)
 {
+    private readonly Dictionary<string, SortColumn> _columns = [];
+    public string Key { get; private set; } = "";
+    public bool Descending { get; private set; }
+    public SortColumn this[string key] => _columns.TryGetValue(key, out var column) ? column : Column(key, key);
+
+    public SortColumn Column(string key, string title, Brush? dot = null, string? tip = null) =>
+        _columns[key] = new SortColumn(Select, key, title, dot, tip);
+
+    public void Select(string key)
+    {
+        if (Key != "") this[Key].Arrow = "";
+        Descending = Key == key ? !Descending : key is not ("Name" or "Address" or "State" or "Repository" or "Branch"
+            or "Commit" or "Status" or "Link" or "Band" or "Channel" or "LastActive" or "Unmerged");
+        Key = key;
+        this[key].Arrow = Descending ? "\uE70D" : "\uE70E";
+        changed();
+    }
+
+    public IOrderedEnumerable<T> Order<T, TValue>(IEnumerable<T> rows, Func<T, TValue> value) =>
+        Descending ? rows.OrderByDescending(value) : rows.OrderBy(value);
+
+    public IOrderedEnumerable<ProcReading> Processes(IEnumerable<ProcReading> rows) =>
+        (Key == "Name" ? Order(rows, p => p.Name) : Order(rows, ProcRow.Value(Key)))
+        .ThenByDescending(p => p.Cpu).ThenByDescending(p => p.Ram);
+}
+
+public sealed class SortColumn(Action<string> select, string key, string title, Brush? dot, string? tip) : Observable, ICommand
+{
+    public bool CanExecute(object? parameter) => true;
+    public void Execute(object? parameter) => select(Key);
+    public event EventHandler? CanExecuteChanged { add { } remove { } }
     private string _arrow = "";
     public string Key { get; } = key;
     public string Title { get; } = title;
@@ -141,7 +183,8 @@ public sealed class MainViewModel : Observable
     private const int MaxRows = 40;
     private const string EngineTip = "Time on the process's busiest engine, as Task Manager counts it.\nThis can exceed the card's load above, which the driver measures.";
     private Snapshot? _last;
-    private string _sort = "Cpu", _status = "Starting sensors";
+    internal ProcReading[] CurrentProcesses => _last?.Processes ?? [];
+    private string _status = "Starting sensors";
     private bool _grouped;
 
     /// <summary>Last launch failure. Shown with the alerts until the next launch.</summary>
@@ -164,27 +207,26 @@ public sealed class MainViewModel : Observable
     public HomeNetworkViewModel HomeNetwork { get; } = new();
     public string Status { get => _status; set => Set(ref _status, value); }
     public AgentsModel Agents { get; } = new();
-    public SortColumn[] Columns { get; } = NewColumns();
+    public SortColumn[] Columns { get; }
 
-    public static SortColumn[] NewColumns() =>
+    public static SortColumn[] NewColumns(TableSort sort) =>
     [
-        new("Cpu", "CPU", Palette.Cpu), new("Radeon", "R9700", Palette.Radeon, EngineTip), new("RadeonVram", "VRAM", Palette.Radeon),
-        new("GeForce", "RTX 3060", Palette.GeForce, EngineTip), new("GeForceVram", "VRAM", Palette.GeForce), new("Ram", "RAM", null), new("Io", "I/O", null),
+        sort.Column("Cpu", "CPU", Palette.Cpu), sort.Column("Radeon", "R9700", Palette.Radeon, EngineTip), sort.Column("RadeonVram", "VRAM", Palette.Radeon),
+        sort.Column("GeForce", "RTX 3060", Palette.GeForce, EngineTip), sort.Column("GeForceVram", "VRAM", Palette.GeForce), sort.Column("Ram", "RAM"), sort.Column("Io", "I/O"),
     ];
 
     public bool Grouped { get => _grouped; set { Set(ref _grouped, value); UpdateProcesses(); } }
 
-    public MainViewModel() => SortBy("Cpu");
+    public TableSort Sort { get; }
+    public MainViewModel()
+    {
+        Sort = new(UpdateProcesses);
+        Columns = NewColumns(Sort);
+        Sort.Select("Cpu");
+    }
 
     private static ChipCard Gpu(GpuProfile p, Brush accent, Tool[] tools) =>
-        new(p.Name, p.Role, accent) { Engines = [.. p.Engines.Select(e => new Stat(e.Label, accent))], Tools = tools };
-
-    public void SortBy(string key)
-    {
-        _sort = key;
-        foreach (var c in Columns) c.Arrow = c.Key == key ? "\uE70D" : "";
-        UpdateProcesses();
-    }
+        new(p.Name, "", accent) { Engines = [.. p.Engines.Select(e => new Stat(e.Label, accent))], Tools = tools };
 
     public void Update(Snapshot s)
     {
@@ -208,6 +250,7 @@ public sealed class MainViewModel : Observable
             r.Free = Fmt.Gb(d.Free) + " free";
             r.Fraction = 1 - d.Free / d.Total;
             r.Level = MachineProfile.DiskFreeFraction.Of(d.Free / d.Total);
+            r.Ink = Palette.For(r.Level, Palette.Ink);
             r.Activity = d.ReadBps + d.WriteBps < 1000 ? "idle" : Fmt.Rate(d.ReadBps + d.WriteBps);
             r.Tip = $"{Fmt.Gb(d.Total - d.Free)} used of {Fmt.Gb(d.Total)}\nRead {Fmt.Rate(d.ReadBps)}, write {Fmt.Rate(d.WriteBps)}, busy {d.Active:0}%";
         });
@@ -260,6 +303,7 @@ public sealed class MainViewModel : Observable
     private void UpdateCpu(CpuReading c)
     {
         Cpu.Load = $"{c.Load:0}";
+        Cpu.LoadBrush = Palette.For(MachineProfile.Utilization.Of(c.Load), Palette.Ink);
         Cpu.History.Push(c.Load);
         Threads.Update(c.Threads);
         Cpu.Temperature.Update(Fmt.Num(c.TempC, "°"), note: c.TempC is null ? "needs Afterburner" : "", level: MachineProfile.CpuTemp.Of(c.TempC));
@@ -268,23 +312,22 @@ public sealed class MainViewModel : Observable
         Cpu.Fourth.Update($"{c.Threads.Count(t => t > 90)} of {c.Threads.Length}");
     }
 
-    private static Level Worst(GpuReading g) => new[]
-        { g.Profile.Core.Of(g.TempC), g.Profile.HotSpot.Of(g.HotSpotC), g.Profile.Memory.Of(g.MemoryTempC) }.Max();
-
     private static void UpdateGpu(ChipCard card, GpuReading g)
     {
         card.Load = $"{g.Load:0}";
+        card.LoadBrush = Palette.For(MachineProfile.Utilization.Of(g.Load), Palette.Ink);
         card.History.Push(g.Load);
         for (var i = 0; i < card.Engines.Length; i++)
         {
-            var v = g.Engines.GetValueOrDefault(g.Profile.Engines[i].Key);
-            card.Engines[i].Update($"{v:0}%", v / 100);
+            if (g.Engines.TryGetValue(g.Profile.Engines[i].Key, out var v))
+                card.Engines[i].Update($"{v:0}%", v / 100, level: MachineProfile.Utilization.Of(v));
+            else card.Engines[i].Update("—");
         }
-        card.Busiest = g.Load < 1 ? "idle" : card.Engines.MaxBy(e => e.Fraction)!.Label;
+        card.Busiest = g.Load < 1 ? "idle" : card.Engines.FirstOrDefault(e => e.Fraction == g.Load / 100)?.Label ?? "";
         var vram = g.VramTotal > 0 ? g.VramUsed / g.VramTotal : 0;
-        card.Vram.Update($"{Fmt.Gib(g.VramUsed)} of {Fmt.Gib(g.VramTotal)} GB", vram, g.MemoryTempC is { } mt ? $"{mt:0}°" : "", level: MachineProfile.Vram.Of(vram));
+        card.Vram.Update($"{Fmt.Gib(g.VramUsed)} of {Fmt.Gib(g.VramTotal)} GB", vram, g.MemoryTempC is { } mt ? $"{mt:0}°" : "", level: MachineProfile.Vram.Of(vram), noteLevel: g.Profile.Memory.Of(g.MemoryTempC));
         card.Temperature.Update(Fmt.Num(g.TempC, "°"),
-            note: g.HotSpotC is { } hot ? $"hot spot {hot:0}°" : "", level: Worst(g));
+            note: g.HotSpotC is { } hot ? $"hot spot {hot:0}°" : "", level: g.Profile.Core.Of(g.TempC), noteLevel: g.Profile.HotSpot.Of(g.HotSpotC));
         card.Power.Update(Fmt.Num(g.Watts, " W"), note: g.LimitWatts is { } lim ? $"limit {lim:0} W" : "");
         card.Clock.Update(Fmt.Num(g.Mhz, " MHz"));
         card.Fourth.Update(Fmt.Num(g.FanRpm, " rpm"), note: g.FanPercent is { } f ? $"{f:0}%" : "");
@@ -316,16 +359,24 @@ public sealed class MainViewModel : Observable
         foreach (var a in alerts) Alerts.Add(a);
     }
 
+    private bool _showProcesses = true;
+
+    internal void ShowProcesses(bool visible)
+    {
+        _showProcesses = visible;
+        if (visible) UpdateProcesses();
+    }
+
     private void UpdateProcesses()
     {
-        if (_last is null) return;
+        if (!_showProcesses || _last is null) return;
         IEnumerable<ProcReading> all = _last.Processes;
         if (_grouped)
             all = all.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Select(g => new ProcReading(g.MaxBy(p => p.Cpu)!.Pid, g.Key,
                 g.Count() > 1 ? $"{g.Count()} processes" : g.First().Detail, g.Sum(p => p.Cpu),
                 [Math.Min(100, g.Sum(p => p.Gpu[0])), Math.Min(100, g.Sum(p => p.Gpu[1]))],
                 [g.Sum(p => p.Vram[0]), g.Sum(p => p.Vram[1])], g.Sum(p => p.Ram), g.Sum(p => p.IoBps)));
-        var top = all.OrderByDescending(ProcRow.Value(_sort)).ThenByDescending(p => p.Cpu).ThenByDescending(p => p.Ram).Take(MaxRows).ToList();
+        var top = Sort.Processes(all).Take(MaxRows).ToList();
         while (Processes.Count < top.Count) Processes.Add(new());
         while (Processes.Count > top.Count) Processes.RemoveAt(Processes.Count - 1);
         for (var i = 0; i < top.Count; i++) Processes[i].Show(top[i]);

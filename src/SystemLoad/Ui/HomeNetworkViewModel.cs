@@ -14,7 +14,6 @@ public sealed record AwayRow(string Name, string Address, string Since, Level Le
 /// <summary>The Home network pane, and its share of the alert row. Refresh runs every second and only reads the monitor's latest result.</summary>
 public sealed class HomeNetworkViewModel : Observable
 {
-    private const int TopClients = 12;
     private const double NoReplyMs = 1000;
     private static readonly CultureInfo C = CultureInfo.InvariantCulture;
     private readonly HomeNetworkMonitor _monitor = new();
@@ -25,7 +24,23 @@ public sealed class HomeNetworkViewModel : Observable
     private ClientRow[] _clients = [];
     private AwayRow[] _away = [];
 
-    public HomeNetworkViewModel() => _monitor.Start();
+    public TableSort ClientSort { get; }
+    public TableSort RadioSort { get; }
+    public TableSort AwaySort { get; }
+
+    public HomeNetworkViewModel()
+    {
+        ClientSort = new(Resort);
+        RadioSort = new(Resort);
+        AwaySort = new(Resort);
+        AwaySort.Select("Since");
+        _monitor.Start();
+    }
+
+    private void Resort()
+    {
+        if (_shown != null) ShowTables(_shown, DateTime.Now);
+    }
 
     public Stat Internet { get; } = new("Internet", Palette.Neutral);
     public Stat Gateway { get; } = new("Gateway", Palette.Neutral);
@@ -75,13 +90,41 @@ public sealed class HomeNetworkViewModel : Observable
         if (ReferenceEquals(_shown?.Controller, c) && ReferenceEquals(_shown?.InfrastructureDown, r.InfrastructureDown)) return;
         _shown = r;
 
-        ClientsTitle = c is null ? "Top clients" : $"Top clients, {c.Clients.Length} connected";
-        Clients = [.. (c?.Clients ?? []).OrderByDescending(x => x.DownBps + x.UpBps).ThenByDescending(x => x.SessionBytes).Take(TopClients)
+        ShowTables(r, now);
+    }
+
+    private void ShowTables(HomeNetworkReading r, DateTime now)
+    {
+        var c = r.Controller;
+        ClientsTitle = c is null ? "Clients" : $"Clients ({c.Clients.Length})";
+        var clients = c?.Clients ?? [];
+        var ordered = ClientSort.Key switch
+        {
+            "Name" => ClientSort.Order(clients, x => x.Name),
+            "Link" => ClientSort.Order(clients, x => x.Link),
+            "Signal" => ClientSort.Order(clients, x => x.SignalDbm),
+            "Down" => ClientSort.Order(clients, x => x.DownBps),
+            "Up" => ClientSort.Order(clients, x => x.UpBps),
+            "Total" => ClientSort.Order(clients, x => x.SessionBytes),
+            _ => clients.OrderByDescending(x => x.DownBps + x.UpBps)
+        };
+        Clients = [.. ordered.ThenByDescending(x => x.SessionBytes)
             .Select(x => new ClientRow(x.Name, x.Address, x.Link, x.SignalDbm is { } s ? $"{s} dBm" : "", Rate(x.DownBps), Rate(x.UpBps), Size(x.SessionBytes)))];
-        Radios = [.. (c?.AccessPoint?.Radios ?? []).Select(x => new RadioRow(x.Band, $"ch {x.Channel}, {x.WidthMhz} MHz",
+        var radios = c?.AccessPoint?.Radios ?? [];
+        IEnumerable<RadioReading> byRadio = RadioSort.Key switch
+        {
+            "Band" => RadioSort.Order(radios, x => x.Band),
+            "Channel" => RadioSort.Order(radios, x => x.Channel),
+            "Clients" => RadioSort.Order(radios, x => x.Clients),
+            "Airtime" => RadioSort.Order(radios, x => x.AirtimePct),
+            _ => radios
+        };
+        Radios = [.. byRadio.Select(x => new RadioRow(x.Band, $"ch {x.Channel}, {x.WidthMhz} MHz",
             x.Clients == 1 ? "1 client" : $"{x.Clients} clients", x.AirtimePct / 100, $"{x.AirtimePct:0}%", HomeNetworkProfile.AirtimePct.Of(x.AirtimePct)))];
         // Infrastructure that went down this week is news. Older entries are usually retired devices.
-        Away = [.. r.InfrastructureDown.Concat(c?.Away ?? []).OrderByDescending(d => d.Since).Select(d => new AwayRow(d.Name, d.Address,
+        var away = r.InfrastructureDown.Concat(c?.Away ?? []);
+        var byDevice = AwaySort.Key == "Name" ? AwaySort.Order(away, x => x.Name) : AwaySort.Order(away, x => x.Since);
+        Away = [.. byDevice.Select(d => new AwayRow(d.Name, d.Address,
             When(d.Since, now), d.Infrastructure && now - d.Since < TimeSpan.FromDays(7) ? Level.Warning : Level.Normal))];
     }
 

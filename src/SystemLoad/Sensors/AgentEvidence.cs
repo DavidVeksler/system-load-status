@@ -85,12 +85,12 @@ internal readonly record struct Markers(bool ConsoleProgram, int ConsoleHost, st
 internal sealed unsafe partial class MarkerReader
 {
     private const int MaxChars = 256 << 10;
-    private readonly char[] _buffer = new char[MaxChars];
+    private char[]? _buffer;
 
     [LibraryImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool ReadProcessMemory(nint process, nint address, void* buffer, nuint size, out nuint read);
 
-    public Markers Read(int pid)
+    public Markers Read(int pid, bool folderOnly = false)
     {
         const uint queryLimited = 0x1000, readMemory = 0x0010;
         const int basicInformation = 0, imageInformation = 37, consoleHostProcess = 49;
@@ -115,8 +115,10 @@ internal sealed unsafe partial class MarkerReader
                 fixed (char* p = text)
                     if (ReadProcessMemory(handle, (nint)folder.Buffer, p, folder.Length, out _)) result = result with { Folder = new(text) };
             }
+            if (folderOnly) return result;
             if (!Value(parameters + 0x80, out nint environment) || environment == 0 || !Value(parameters + 0x3F0, out nuint bytes)) return result;
             var chars = (int)Math.Min(bytes / 2, MaxChars);
+            _buffer ??= new char[MaxChars];
             fixed (char* p = _buffer)
                 if (!ReadProcessMemory(handle, environment, p, (nuint)chars * 2, out _)) return result;
             var rest = _buffer.AsSpan(0, chars);

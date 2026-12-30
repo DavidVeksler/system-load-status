@@ -20,6 +20,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = _model;
         Icon = DrawIcon();
+        Panes.SelectionChanged += (_, e) =>
+        {
+            if (e.OriginalSource == Panes) _model.ShowProcesses(Panes.SelectedIndex == 0);
+        };
         // Fit smaller desktops such as a remote session.
         Width = Math.Min(Width, SystemParameters.WorkArea.Width - 16);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height - 16);
@@ -90,8 +94,6 @@ public partial class MainWindow : Window
         }
         menu.IsOpen = true;
     }
-
-    private void OnSort(object sender, RoutedEventArgs e) => _model.SortBy((string)((Button)sender).Tag);
 
     public async void CaptureThenExit(string path, int seconds, string? tab = null)
     {

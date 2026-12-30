@@ -1,0 +1,73 @@
+<UserControl x:Class="SystemLoad.Ui.WorktreesPane" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="clr-namespace:SystemLoad.Ui">
+  <UserControl.Resources>
+    <GridLength x:Key="CheckoutWidth">2*</GridLength>
+    <GridLength x:Key="SizeWidth">78</GridLength>
+  </UserControl.Resources>
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,8,4">
+      <Button x:Name="Reload" DockPanel.Dock="Right" Click="Refresh" ToolTip="Check now. Updates every minute while this tab is open.">
+        <TextBlock Text="Refresh" FontSize="12"/>
+      </Button>
+      <Button x:Name="MeasureButton" DockPanel.Dock="Right" Click="MeasureSizes" Margin="0,0,18,0"
+              ToolTip="Measure logical file sizes once, including ignored files. Skips links and junctions. Results stay cached until measured again.">
+        <TextBlock x:Name="MeasureLabel" Text="Measure sizes" FontSize="12"/>
+      </Button>
+      <TextBlock x:Name="Summary" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+    </DockPanel>
+    <Grid DockPanel.Dock="Top" Margin="0,0,8,1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="1.5*"/><ColumnDefinition Width="{DynamicResource CheckoutWidth}"/><ColumnDefinition Width="1.65*"/>
+        <ColumnDefinition Width="80"/><ColumnDefinition Width="115"/><ColumnDefinition Width="1.55*"/>
+        <ColumnDefinition Width="82"/><ColumnDefinition Width="104"/><ColumnDefinition Width="90"/><ColumnDefinition Width="{DynamicResource SizeWidth}"/>
+      </Grid.ColumnDefinitions>
+      <Button Grid.Column="0" Style="{StaticResource SortHeader}" Command="{Binding Sort[Repository]}" Content="Repository"/>
+      <Button x:Name="NameHeader" Grid.Column="1" Style="{StaticResource SortHeader}" Command="{Binding Sort[Name]}" Content="Worktree" ToolTip="Click a row to open the folder"/>
+      <Button Grid.Column="2" Style="{StaticResource SortHeader}" Command="{Binding Sort[Branch]}" Content="Branch"/>
+      <Button Grid.Column="3" Style="{StaticResource SortHeader}" Command="{Binding Sort[Commit]}" Content="Commit"/>
+      <Button Grid.Column="4" Style="{StaticResource SortHeader}" Command="{Binding Sort[Status]}" Content="Status"/>
+      <Button x:Name="ChangesHeader" Grid.Column="5" Style="{StaticResource SortHeader}" Command="{Binding Sort[Changes]}" Content="Local changes" ToolTip="Sort by number of changed paths, including untracked files"/>
+      <Button Grid.Column="6" Style="{StaticResource SortHeader}" Command="{Binding Sort[Upstream]}" Content="Upstream" ToolTip="Commits ahead (+) and behind (-) the locally cached upstream"/>
+      <Button x:Name="DateHeader" Grid.Column="7" Style="{StaticResource SortHeader}" Command="{Binding Sort[LastActive]}" Content="Last active" ToolTip="Estimated from HEAD, its reflog, index and changed files. Excludes ignored files."/>
+      <Button x:Name="SizeHeader" Grid.Column="9" Style="{StaticResource SortHeader}" Command="{Binding Sort[Size]}" Content="Size" ToolTip="Logical size from the last manual measurement. ≥ indicates a partial count."/>
+      <Button x:Name="HistoryHeader" Grid.Column="8" Style="{StaticResource SortHeader}" Command="{Binding Sort[Unmerged]}" Content="Unmerged" ToolTip="Commits outside the primary checkout’s history. Zero does not check ignored files or running applications."/>
+    </Grid>
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl x:Name="Lines" Focusable="False">
+        <ItemsControl.ItemTemplate><DataTemplate>
+          <Border BorderBrush="{x:Static ui:Palette.Grid}" BorderThickness="0,1,0,0">
+            <Button Click="OpenFolder" HorizontalContentAlignment="Stretch" Padding="0,5" ToolTip="{Binding Folder}">
+              <Grid>
+                <Grid.Resources>
+                  <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                    <Setter Property="Margin" Value="0,0,8,0"/>
+                  </Style>
+                </Grid.Resources>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="1.5*"/><ColumnDefinition Width="{DynamicResource CheckoutWidth}"/><ColumnDefinition Width="1.65*"/>
+                  <ColumnDefinition Width="80"/><ColumnDefinition Width="115"/><ColumnDefinition Width="1.55*"/>
+                  <ColumnDefinition Width="82"/><ColumnDefinition Width="104"/><ColumnDefinition Width="90"/><ColumnDefinition Width="{DynamicResource SizeWidth}"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Repository}"/>
+                <TextBlock Grid.Column="1" Text="{Binding Name}" ToolTip="{Binding Name}"/>
+                <TextBlock Grid.Column="2" Text="{Binding Branch}" ToolTip="{Binding Branch}"/>
+                <TextBlock Grid.Column="3" Text="{Binding Commit}" Foreground="{x:Static ui:Palette.Muted}"/>
+                <TextBlock Grid.Column="4" x:Name="State" Text="{Binding Label}" ToolTip="{Binding Label}"/>
+                <TextBlock Grid.Column="5" Text="{Binding Changes}" ToolTip="{Binding Changes}"/>
+                <TextBlock Grid.Column="6" Text="{Binding Tracking}" ToolTip="{Binding Upstream}"/>
+                <TextBlock Grid.Column="7" Text="{Binding DisplayDate, StringFormat={}{0:yyyy-MM-dd}, TargetNullValue=—}" ToolTip="{Binding DisplayDate}"/>
+                <TextBlock Grid.Column="9" Text="{Binding Size}"/>
+                <TextBlock Grid.Column="8" Text="{Binding HistoryCount, TargetNullValue=—}" ToolTip="{Binding HistoryTip}"/>
+              </Grid>
+            </Button>
+          </Border>
+          <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Status}" Value="Clean"><Setter TargetName="State" Property="Foreground" Value="{x:Static ui:Palette.Muted}"/></DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="Changed"><Setter TargetName="State" Property="FontWeight" Value="SemiBold"/></DataTrigger>
+          </DataTemplate.Triggers>
+        </DataTemplate></ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

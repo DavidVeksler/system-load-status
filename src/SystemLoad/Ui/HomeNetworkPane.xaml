@@ -19,7 +19,11 @@
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           </ItemsControl>
           <ContentPresenter Height="32" Margin="0,8,0,10" Content="{Binding Latency}"/>
-          <TextBlock Style="{StaticResource Muted}" Text="Not connected" ToolTip="Wi-Fi clients seen in the last 7 days, and monitored infrastructure that is down" Margin="0,0,0,2"/>
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource SortHeader}" Command="{Binding AwaySort[Since]}" Content="Last seen"/>
+            <Button Style="{StaticResource SortHeader}" Command="{Binding AwaySort[Name]}" Content="Not connected"
+                    ToolTip="Wi-Fi clients seen in the last 7 days, and monitored infrastructure that is down"/>
+          </DockPanel>
           <ItemsControl ItemsSource="{Binding Away}" Focusable="False" Opacity="{Binding ControllerOpacity}">
             <ItemsControl.ItemTemplate><DataTemplate>
               <DockPanel Margin="0,0,0,3">
@@ -36,6 +40,13 @@
           </ItemsControl>
           <StackPanel Opacity="{Binding ControllerOpacity}">
             <ContentPresenter Height="32" Margin="0,8,0,10" Content="{Binding Traffic}"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="58"/><ColumnDefinition Width="104"/><ColumnDefinition Width="70"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <Button Grid.Column="0" Style="{StaticResource SortHeader}" Command="{Binding RadioSort[Band]}" Content="Band"/>
+              <Button Grid.Column="1" Style="{StaticResource SortHeader}" Command="{Binding RadioSort[Channel]}" Content="Channel"/>
+              <Button Grid.Column="2" Style="{StaticResource SortHeader}" Command="{Binding RadioSort[Clients]}" Content="Clients"/>
+              <Button Grid.Column="3" Style="{StaticResource SortHeader}" Command="{Binding RadioSort[Airtime]}" Content="Airtime"/>
+            </Grid>
             <ItemsControl ItemsSource="{Binding Radios}" Focusable="False">
               <ItemsControl.ItemTemplate><DataTemplate>
                 <Grid Margin="0,0,0,4" ToolTip="Share of airtime in use on this channel, including neighbours">
@@ -54,13 +65,15 @@
 
         <StackPanel Grid.Column="4" Opacity="{Binding ControllerOpacity}">
           <Grid Margin="0,0,0,4">
-            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="72"/><ColumnDefinition Width="72"/><ColumnDefinition Width="62"/></Grid.ColumnDefinitions>
-            <TextBlock Style="{StaticResource Muted}" Text="{Binding ClientsTitle}"/>
-            <TextBlock Grid.Column="1" Style="{StaticResource Muted}" TextAlignment="Right" Text="Down"/>
-            <TextBlock Grid.Column="2" Style="{StaticResource Muted}" TextAlignment="Right" Text="Up"/>
-            <TextBlock Grid.Column="3" Style="{StaticResource Muted}" TextAlignment="Right" Text="Total" ToolTip="Since the client connected"/>
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="52"/><ColumnDefinition Width="58"/><ColumnDefinition Width="72"/><ColumnDefinition Width="72"/><ColumnDefinition Width="62"/></Grid.ColumnDefinitions>
+            <Button Grid.Column="0" Style="{StaticResource SortHeader}" Command="{Binding ClientSort[Name]}" Content="{Binding ClientsTitle}"/>
+            <Button Grid.Column="1" Style="{StaticResource SortHeader}" Command="{Binding ClientSort[Link]}" Content="Link" HorizontalContentAlignment="Right"/>
+            <Button Grid.Column="2" Style="{StaticResource SortHeader}" Command="{Binding ClientSort[Signal]}" Content="Signal" HorizontalContentAlignment="Right"/>
+            <Button Grid.Column="3" Style="{StaticResource SortHeader}" Command="{Binding ClientSort[Down]}" Content="Down" HorizontalContentAlignment="Right"/>
+            <Button Grid.Column="4" Style="{StaticResource SortHeader}" Command="{Binding ClientSort[Up]}" Content="Up" HorizontalContentAlignment="Right"/>
+            <Button Grid.Column="5" Style="{StaticResource SortHeader}" Command="{Binding ClientSort[Total]}" Content="Total" HorizontalContentAlignment="Right"/>
           </Grid>
-          <ItemsControl ItemsSource="{Binding Clients}" Focusable="False" AutomationProperties.Name="Top clients">
+          <ItemsControl ItemsSource="{Binding Clients}" Focusable="False" AutomationProperties.Name="Clients">
             <ItemsControl.ItemTemplate><DataTemplate>
               <Border BorderBrush="{x:Static ui:Palette.Grid}" BorderThickness="0,1,0,0" Padding="0,3">
                 <Grid>

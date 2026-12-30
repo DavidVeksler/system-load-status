@@ -12,7 +12,18 @@ System Load is a Windows 11 desktop app that shows CPU, AMD Radeon and NVIDIA Ge
 - **Per-process GPU usage and VRAM:** separate columns for each GPU, plus the script or file that `python`, `node` and `ffmpeg` are working on.
 - **Memory, storage and network:** physical RAM, commit charge, WSL2 and Docker memory, free space and activity for each drive, and traffic for each physical adapter.
 - **Temperatures and alerts:** CPU, liquid cooler, GPU and drive temperatures with warning limits, and an alert row for anything over its limit.
+- **Dev servers** shows TCP listeners with the owning process, PID, working folder and process uptime. It refreshes every five seconds while visible. The default filter uses common runtimes, development ports and folders under Projects. **Show all listeners** includes other services. Localhost links guess HTTP or HTTPS by port without probing the service.
+- **Git repositories** checks primary repositories directly under `%USERPROFILE%\Projects` one at a time. It shows the current branch, latest commit, local changes and divergence from locally cached upstream refs. **Stale** counts other local branches whose latest commit is older than 90 days. Hover for up to 20 names. The pane reuses results for five minutes when reopened. **Refresh** runs a new scan.
+- **Git worktrees:** shows linked checkouts for repositories directly under `%USERPROFILE%\Projects`, including checkouts stored elsewhere. Changed worktrees appear first. Click a row to open its folder. The pane checks once a minute while open using Git on PATH. Ahead and behind counts use local upstream refs without fetching.
 - **Home network:** internet reachability, and UniFi access point, radio and client status.
+
+Click a column header in any detail pane to sort, then click again to reverse the order. Each table keeps its order across refreshes.
+
+In Worktrees, **Last active** estimates the latest write to the checkout’s HEAD, HEAD reflog, index, or a changed or untracked file. **Unmerged** counts commits absent from the primary checkout’s current history, including on detached worktrees. Hover over the count to see the comparison commit. Squash merges can leave a positive count. Before removing an old, clean, unlocked worktree with zero unmerged commits, check for ignored files and active jobs.
+
+**Measure sizes** totals logical file lengths in each linked worktree, including ignored files. It skips reparse points, pauses between batches and stops when you leave the tab. A ≥ sign indicates an incomplete measurement. Sizes stay cached through Git refreshes until measured again. Hard links and compression can make reclaimed space differ.
+
+**GPU engines** show driver core activity alongside the Windows 3D, compute (Radeon), video and copy counters. The percentages overlap. NVIDIA includes CUDA use in Core. CPU and GPU utilization turns amber at 90% and red at 98%. Temperature, memory and disk readings use the limits in MachineProfile or the drive's own thresholds.
 
 ## Hardware support
 

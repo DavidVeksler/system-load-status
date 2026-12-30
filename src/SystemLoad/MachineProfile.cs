@@ -10,7 +10,7 @@ public readonly record struct Limits(double Warn, double Crit, bool RisingIsBad 
                       : (x <= Crit ? Level.Critical : x <= Warn ? Level.Warning : Level.Normal);
 }
 
-public sealed record GpuProfile(uint VendorId, string Name, string Role, Limits Core, Limits HotSpot, Limits Memory,
+public sealed record GpuProfile(uint VendorId, string Name, Limits Core, Limits HotSpot, Limits Memory,
     (string Key, string Label)[] Engines);
 
 /// <summary>Everything specific to this PC. Change hardware here.</summary>
@@ -26,13 +26,14 @@ public static class MachineProfile
     // NZXT rates Kraken coolant to 60 C.
     public static readonly Limits Liquid = new(50, 57);
 
-    public static readonly GpuProfile Radeon = new(0x1002, "Radeon AI PRO R9700", "Compute",
+    public static readonly GpuProfile Radeon = new(0x1002, "Radeon AI PRO R9700",
         new(85, 95), new(98, 108), new(95, 105),
-        [("Core", "3D / Compute"), ("Codec", "Video"), ("Copy", "Copy")]);
-    public static readonly GpuProfile GeForce = new(0x10DE, "GeForce RTX 3060", "Display, NVENC",
+        [("Core", "Core"), ("3D", "3D"), ("Compute", "Compute"), ("Codec", "Video"), ("Copy", "Copy")]);
+    public static readonly GpuProfile GeForce = new(0x10DE, "GeForce RTX 3060",
         new(80, 88), new(95, 105), new(95, 105),
-        [("Core", "3D / CUDA"), ("Encode", "Encode"), ("Decode", "Decode"), ("Copy", "Copy")]);
+        [("Core", "Core"), ("3D", "3D"), ("Encode", "Encode"), ("Decode", "Decode"), ("Copy", "Copy")]);
 
+    public static readonly Limits Utilization = new(90, 98);
     public static readonly Limits Vram = new(0.90, 0.97);
     public static readonly Limits Ram = new(0.88, 0.95);
     public static readonly Limits Commit = new(0.85, 0.95);
