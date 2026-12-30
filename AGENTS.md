@@ -2,7 +2,8 @@
 
 | Task | Read this |
 |---|---|
-| Learn where a reading comes from, or why | [docs/sensors.md](docs/sensors.md) |
+| Learn where a Windows reading comes from, or why | [docs/sensors.md](docs/sensors.md) |
+| Build or change the macOS app | [docs/macos.md](docs/macos.md) |
 | Learn how processes are assigned to agents, or add an agent | [docs/agents.md](docs/agents.md) |
 | Change hardware, limits or alert thresholds | `src/SystemLoad/MachineProfile.cs` |
 | Change home network addresses, limits or poll intervals | `HomeNetworkProfile` in `src/SystemLoad/Sensors/HomeNetwork.cs` |
@@ -12,6 +13,7 @@
 
 ## Commands
 
+- `scripts/run-mac.sh`: build and open the Apple silicon app. Use `scripts/verify-mac.sh` for the macOS sensor smoke check.
 - `scripts/run.ps1`: publish to `publish/` and start. Close a running copy first, because Windows locks its files.
 - `scripts/verify.ps1`: build, take one reading, compare with `nvidia-smi` and MSI Afterburner. The pre-push hook runs it (`git config core.hooksPath .githooks`).
 - `SystemLoad.exe --dump out.json [seconds]`: one reading, raw Radeon sensors and per-stage timings.

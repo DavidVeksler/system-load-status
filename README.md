@@ -1,10 +1,24 @@
-# System Load: Windows CPU, dual-GPU and AI agent monitor
+# System Load: CPU, GPU and AI agent monitor
 
 System Load is a Windows 11 desktop app that shows CPU, AMD Radeon and NVIDIA GeForce load, VRAM, temperature and power in one window. It also totals the CPU, GPU, VRAM and RAM used by each AI coding agent, such as Claude Code, Codex, GitHub Copilot and Cursor, including the processes it started. It is written in C# and WPF on .NET 11, with no NuGet packages and no administrator rights.
 
 ![System Load on Windows 11: temperatures, Ryzen 9 5950X, Radeon AI PRO R9700 and GeForce RTX 3060 cards with load graphs and VRAM, and a table of CPU, GPU and RAM use per AI coding agent](docs/images/system-load-windows-gpu-monitor.webp)
 
-## Features
+## macOS
+
+**System Load for macOS** is a native Apple silicon app for macOS 14 or later. Open **System Load.app** in Finder to start it. A built app runs on Apple silicon without Xcode, .NET, or administrator access.
+
+To build the app from source, install Xcode 16 or later or the corresponding Command Line Tools, then run:
+
+```bash
+git clone https://github.com/DavidVeksler/system-load-status.git
+cd system-load-status
+./scripts/run-mac.sh
+```
+
+The launcher builds and opens `publish/System Load.app`. The dashboard shows total and per-core CPU load, Apple GPU activity, unified memory, storage, network traffic, battery and macOS thermal state. It includes sortable Agents, Processes, Dev Servers, Repositories and Worktrees panes. [macOS sensor and attribution details](docs/macos.md)
+
+## Windows features
 
 - **CPU monitor:** total load, per-thread bars grouped by CCD, temperature, package power and clock.
 - **AMD and NVIDIA GPU monitor:** core load, video and copy engines, VRAM, temperature, power, clock, fan speed and five minutes of history for each card.
@@ -25,11 +39,11 @@ In Worktrees, **Last active** estimates the latest write to the checkout’s HEA
 
 **GPU engines** show driver core activity alongside the Windows 3D, compute (Radeon), video and copy counters. The percentages overlap. NVIDIA includes CUDA use in Core. CPU and GPU utilization turns amber at 90% and red at 98%. Temperature, memory and disk readings use the limits in MachineProfile or the drive's own thresholds.
 
-## Hardware support
+## Windows hardware support
 
 The app is built for one PC: Ryzen 9 5950X, Radeon AI PRO R9700, GeForce RTX 3060 and an NZXT Kraken cooler. It does not detect other hardware automatically. To adapt it, start with the names, limits and CPU layout in [`MachineProfile.cs`](src/SystemLoad/MachineProfile.cs). The Radeon and GeForce sensor code is in [`VendorGpu.cs`](src/SystemLoad/Sensors/VendorGpu.cs), and has been tested only on these two cards.
 
-## Install and run
+## Install and run on Windows
 
 There is no prebuilt download. You need 64-bit Windows, the [.NET 11 SDK](https://dotnet.microsoft.com/download), [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows) and current AMD and NVIDIA drivers.
 
@@ -41,7 +55,7 @@ pwsh -File scripts/run.ps1
 
 CPU temperature and power need [MSI Afterburner](https://www.msi.com/Landing/afterburner/graphics-cards) running. The Home network pane needs a UniFi controller and its own [configuration](docs/sensors.md#home-network).
 
-## Common questions
+## Windows common questions
 
 ### How do I see how much CPU, GPU and RAM Claude Code uses?
 
