@@ -1,11 +1,14 @@
 import SwiftUI
 
-private let cpuColor = Color(red: 0.46, green: 0.65, blue: 1)
-private let gpuColor = Color(red: 0.32, green: 0.89, blue: 0.80)
-private let panelColor = Color(red: 0.105, green: 0.123, blue: 0.16)
-private let backgroundColor = Color(red: 0.066, green: 0.077, blue: 0.105)
+private let cpuColor = Color.blue
 
 struct Dashboard: View {
+    @Environment(\.colorScheme) private var colorScheme
+    // System teal is too pale for large readings against light group boxes.
+    private var gpuColor: Color {
+        colorScheme == .dark ? .teal : Color(red: 0, green: 0.48, blue: 0.51)
+    }
+
     let monitor: Monitor
     @State private var section = Section.agents
 
@@ -18,9 +21,33 @@ struct Dashboard: View {
     }
 
     var body: some View {
-        VStack(spacing: 14) {
-            topBar
-            HStack(spacing: 14) {
+        VStack(spacing: 0) {
+            readings
+                .padding(16)
+            Picker("Detail", selection: $section) {
+                ForEach(Section.allCases, id: \.self) { section in
+                    Text(section.rawValue).tag(section)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .padding(.bottom, 12)
+            Divider()
+            switch section {
+            case .agents: AgentTable(rows: monitor.latest?.agents ?? [])
+            case .processes: ProcessTable(rows: monitor.latest?.processes ?? [])
+            case .servers: ListenerTable()
+            case .repositories, .worktrees: CheckoutTable(primary: section == .repositories)
+            }
+        }
+        .frame(minWidth: 880, minHeight: 630)
+        .navigationSubtitle("\(Sampler.chip) · \(ProcessInfo.processInfo.processorCount) CPU cores")
+    }
+
+    private var readings: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
                 loadCard("CPU", icon: "cpu", color: cpuColor, points: monitor.cpuHistory, tool: .activityMonitor) {
                     coreMeters(monitor.latest?.cores ?? [])
                 }
@@ -35,56 +62,6 @@ struct Dashboard: View {
                 networkCard
                 batteryCard
             }
-            VStack(spacing: 0) {
-                HStack {
-                    Picker("Detail", selection: $section) {
-                        ForEach(Section.allCases, id: \.self) { section in
-                            Text(section.rawValue).tag(section)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
-                    Spacer()
-                }
-                .padding(12)
-                Divider()
-                switch section {
-                case .agents: AgentTable(rows: monitor.latest?.agents ?? [])
-                case .processes: ProcessTable(rows: monitor.latest?.processes ?? [])
-                case .servers: ListenerTable()
-                case .repositories, .worktrees: CheckoutTable(primary: section == .repositories)
-                }
-            }
-            .panel()
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 14)
-        .padding(.bottom, 18)
-        .background(backgroundColor)
-        .preferredColorScheme(.dark)
-        .frame(minWidth: 880, minHeight: 630)
-    }
-
-    private var topBar: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("System Load")
-                    .font(.system(size: 25, weight: .semibold))
-                Text("\(Sampler.chip)  ·  \(ProcessInfo.processInfo.processorCount) CPU cores")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            if let sample = monitor.latest {
-                Label("Thermal state: \(sample.thermalState)", systemImage: "thermometer.medium")
-                    .foregroundStyle(thermalColor(sample.thermalState))
-                    .font(.subheadline)
-                    .padding(.trailing, 12)
-                Text("Updated \(sample.date, format: .dateTime.hour().minute().second())")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
         }
     }
 
@@ -94,7 +71,7 @@ struct Dashboard: View {
         let value = points.last?.value
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label(title, systemImage: icon)
+                Label { Text(title) } icon: { Image(systemName: icon).foregroundStyle(color) }
                     .font(.headline)
                 Spacer()
                 Text("5 min history")
@@ -104,7 +81,7 @@ struct Dashboard: View {
             }
             HStack(spacing: 16) {
                 Text(percent(value))
-                    .font(.system(size: 37, weight: .medium, design: .monospaced))
+                    .font(.system(size: 36, weight: .medium).monospacedDigit())
                     .foregroundStyle(loadColor(value, fallback: color))
                     .frame(width: 105, alignment: .leading)
                     .accessibilityLabel(title + " utilization")
@@ -115,9 +92,9 @@ struct Dashboard: View {
             }
             Divider()
             detail()
-                .frame(height: 38, alignment: .top)
+                .frame(height: 27, alignment: .top)
         }
-        .padding(14)
+        .padding(6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .panel()
         .contentShape(Rectangle())
@@ -205,7 +182,7 @@ struct Dashboard: View {
                 ToolMenu(tools: [tool] + extraTools, section: title)
             }
             Text(value ?? "—")
-                .font(.system(size: 19, weight: .medium, design: .monospaced))
+                .font(.title2.weight(.medium).monospacedDigit())
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             HStack {
@@ -222,7 +199,7 @@ struct Dashboard: View {
                 Color.clear.frame(height: 4)
             }
         }
-        .padding(12)
+        .padding(5)
         .frame(maxWidth: .infinity, alignment: .leading)
         .panel()
         .contentShape(Rectangle())
@@ -242,29 +219,43 @@ private struct HistoryGraph: View {
                     path.move(to: CGPoint(x: 0, y: y))
                     path.addLine(to: CGPoint(x: size.width, y: y))
                 }
-                context.stroke(line, with: .color(.white.opacity(0.1)), lineWidth: 1)
+                context.stroke(line, with: .color(.primary.opacity(0.10)), lineWidth: 1)
             }
             guard let end = points.last?.date else { return }
             var line = Path()
-            var connected = false
+            var area = Path()
+            var start: CGPoint?
+            func closeArea() {
+                guard let start, let latest = area.currentPoint else { return }
+                area.addLine(to: CGPoint(x: latest.x, y: size.height))
+                area.addLine(to: CGPoint(x: start.x, y: size.height))
+                area.closeSubpath()
+            }
             var latest: CGPoint?
             for point in points {
                 guard let value = point.value else {
-                    connected = false
+                    closeArea()
+                    start = nil
                     continue
                 }
                 let x = size.width * (1 + point.date.timeIntervalSince(end) / 300)
                 let y = 2 + (size.height - 4) * (1 - min(1, max(0, value)))
                 let location = CGPoint(x: min(size.width - 2, x), y: y)
                 latest = location
-                if connected {
+                if start != nil {
+                    area.addLine(to: location)
                     line.addLine(to: location)
                 } else {
                     line.move(to: location)
-                    connected = true
+                    area.move(to: location)
+                    start = location
                 }
             }
-            context.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            closeArea()
+            context.fill(area, with: .linearGradient(
+                Gradient(colors: [color.opacity(0.32), color.opacity(0.06)]),
+                startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+            context.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             if let latest, points.last?.value != nil {
                 context.fill(Path(ellipseIn: CGRect(x: latest.x - 2, y: latest.y - 2, width: 4, height: 4)),
                              with: .color(color))
@@ -275,21 +266,7 @@ private struct HistoryGraph: View {
 
 private extension View {
     func panel() -> some View {
-        background(panelColor, in: .rect(cornerRadius: 12))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(.white.opacity(0.075), lineWidth: 1)
-                    .allowsHitTesting(false)
-            }
-            .clipShape(.rect(cornerRadius: 12))
-    }
-}
-
-private func thermalColor(_ state: String) -> Color {
-    switch state {
-    case "Critical": .red
-    case "Serious": .orange
-    default: .secondary
+        GroupBox { self }
     }
 }
 
@@ -303,7 +280,7 @@ private func loadColor(_ reading: Double?, fallback: Color) -> Color {
 
 private func meter(_ value: Double?, color: Color) -> some View {
     GeometryReader { size in
-        Capsule().fill(.white.opacity(0.10))
+        Capsule().fill(.primary.opacity(0.10))
             .overlay(alignment: .leading) {
                 if let value {
                     Capsule().fill(color).frame(width: size.size.width * min(1, max(0, value)))

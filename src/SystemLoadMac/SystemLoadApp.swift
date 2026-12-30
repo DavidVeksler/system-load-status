@@ -32,23 +32,92 @@ enum SystemLoadMain {
     }
 }
 
+private enum Appearance: String, CaseIterable {
+    case system = "System"
+    case light = "Light"
+    case dark = "Dark"
+
+    var scheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+}
+
 struct SystemLoadApp: App {
+    @AppStorage("appearance") private var appearance = Appearance.system
     @State private var monitor = Monitor()
     @AppStorage("keepOnTop") private var keepOnTop = false
+
+    private var appearancePicker: some View {
+        Picker("Appearance", selection: $appearance) {
+            ForEach(Appearance.allCases, id: \.self) { option in
+                Text(option.rawValue).tag(option)
+            }
+        }
+        .pickerStyle(.inline)
+    }
+
+    private var statusItem: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            if let sample = monitor.latest {
+                HStack(spacing: 16) {
+                    Label("Thermal state: \(sample.thermalState)", systemImage: "thermometer.medium")
+                        .labelStyle(.titleAndIcon)
+                        .foregroundStyle(thermalColor(sample.thermalState))
+                    Text("Updated \(sample.date, format: .dateTime.hour().minute().second())")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                .font(.subheadline)
+                .padding(.horizontal, 12)
+                .fixedSize()
+            }
+        }
+    }
 
     var body: some Scene {
         Window("System Load", id: "dashboard") {
             Dashboard(monitor: monitor)
+                .toolbar {
+                    if #available(macOS 26, *) {
+                        statusItem.sharedBackgroundVisibility(.hidden)
+                    } else {
+                        statusItem
+                    }
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        Menu("Appearance", systemImage: "circle.lefthalf.filled") {
+                            appearancePicker
+                        }
+                        .help("Appearance: \(appearance.rawValue)")
+                        Toggle("Keep on Top", systemImage: "pin", isOn: $keepOnTop)
+                            .help("Keep on Top")
+                    }
+                }
+                .preferredColorScheme(appearance.scheme)
                 .background(WindowLevel(pinned: keepOnTop))
                 .task { await monitor.poll() }
         }
         .defaultSize(width: 1080, height: 740)
-        .windowToolbarStyle(.unifiedCompact)
+        .windowToolbarStyle(.unified)
         .commands {
+            CommandGroup(after: .toolbar) {
+                Menu("Appearance") { appearancePicker }
+            }
             CommandGroup(after: .windowArrangement) {
                 Toggle("Keep on Top", isOn: $keepOnTop)
             }
         }
+    }
+}
+
+private func thermalColor(_ state: String) -> Color {
+    switch state {
+    case "Critical": .red
+    case "Serious": .orange
+    default: .secondary
     }
 }
 

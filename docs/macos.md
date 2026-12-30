@@ -4,6 +4,8 @@ Open **System Load.app** from Finder. The Apple silicon build targets macOS 14 o
 
 From the repository, `./scripts/run-mac.sh` builds and opens `publish/System Load.app`. Run `./scripts/build-mac.sh "/path/to/System Load.app"` to build the bundle elsewhere. The scripts use the Apple Swift toolchain and sign the local bundle ad hoc. `./scripts/verify-mac.sh` builds a temporary copy and checks its signature and sensor output. To capture a reading as JSON, run `"publish/System Load.app/Contents/MacOS/System Load" --dump sample.json`.
 
+Use the half-filled circle in the toolbar or **View > Appearance** to choose **System**, **Light** or **Dark**. System follows the Mac’s appearance by default. The app remembers your choice. The pin button toggles **Keep on Top**.
+
 ## Readings
 
 | Field | Source and interpretation |
