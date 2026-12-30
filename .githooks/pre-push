@@ -1,2 +1,6 @@
 #!/bin/sh
-exec pwsh -NoProfile -File "$(git rev-parse --show-toplevel)/scripts/verify.ps1"
+root=$(git rev-parse --show-toplevel)
+if [ "$(uname -s)" = Darwin ]; then
+    exec "$root/scripts/verify-mac.sh"
+fi
+exec pwsh -NoProfile -File "$root/scripts/verify.ps1"
