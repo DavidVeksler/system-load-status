@@ -32,6 +32,7 @@ struct Checkout: Identifiable, Sendable {
     let branch: String
     let commit: String
     let primary: Bool
+    var lastCommit: Date?
     var status = "Unavailable"
     var divergence = ""
     var id: String { path }
@@ -105,10 +106,15 @@ enum Developer {
                 let url = URL(fileURLWithPath: path, isDirectory: true)
                 guard seen.insert(url.resolvingSymlinksInPath().path).inserted else { continue }
                 let branch = fields.first { $0.hasPrefix("branch refs/heads/") }?.dropFirst("branch refs/heads/".count)
-                let commit = fields.first { $0.hasPrefix("HEAD ") }?.dropFirst(5).prefix(8)
+                let commit = fields.first { $0.hasPrefix("HEAD ") }?.dropFirst(5)
                 var row = Checkout(path: path, repository: repository,
                                    branch: branch.map(String.init) ?? "Detached",
-                                   commit: commit.map(String.init) ?? "", primary: index == 0)
+                                   commit: commit.map { String($0.prefix(8)) } ?? "", primary: index == 0)
+                if row.primary, let commit, commit.contains(where: { $0 != "0" }),
+                   let output = git(path, ["log", "-1", "--format=%ct", String(commit), "--"]),
+                   let seconds = Int64(output.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                    row.lastCommit = Date(timeIntervalSince1970: TimeInterval(seconds))
+                }
                 if fields.contains(where: { $0 == "prunable" || $0.hasPrefix("prunable ") }) {
                     row.status = "Prunable"
                 } else if let status = git(path, ["status", "--porcelain=v2", "--branch", "-z",

@@ -23,7 +23,7 @@ projects="$scratch/Projects"
 repo="$projects/Example"
 mkdir -p "$projects"
 git -c init.defaultBranch=main init -q "$repo"
-git -C "$repo" -c core.hooksPath=/dev/null -c commit.gpgsign=false \
+GIT_COMMITTER_DATE="2024-01-01T00:00:00Z" git -C "$repo" -c core.hooksPath=/dev/null -c commit.gpgsign=false \
     -c user.name=QA -c user.email=qa@example.invalid commit --allow-empty -qm Baseline
 ln -s Example "$projects/Alias"
 for checkout in alpha/group bravo/group charlie delta; do

@@ -139,6 +139,14 @@ struct ListenerTable: View {
     }
 }
 
+private extension Checkout {
+    var commitSortDate: Date { lastCommit ?? .distantPast }
+    var commitDateLabel: String {
+        let format = Date.ISO8601FormatStyle(timeZone: .current).year().month().day()
+        return lastCommit?.formatted(format) ?? "—"
+    }
+}
+
 struct CheckoutTable: View {
     let primary: Bool
     @State private var rows: [Checkout] = []
@@ -149,23 +157,40 @@ struct CheckoutTable: View {
     @State private var loading = false
     @State private var failed = false
 
+    @TableColumnBuilder<Checkout, KeyPathComparator<Checkout>>
+    private var columns: some TableColumnContent<Checkout, KeyPathComparator<Checkout>> {
+        TableColumn(primary ? "Repository" : "Checkout", value: \.displayName) { row in
+            Text(row.displayName)
+                .lineLimit(1)
+                .truncationMode(.head)
+                .help(row.path)
+        }
+        .width(min: 225, ideal: 360)
+        TableColumn("Branch", value: \.branch)
+            .width(min: 90, ideal: 150)
+        TableColumn("Commit", value: \.commit) { Text($0.commit).monospaced() }
+            .width(min: 75, ideal: 95)
+        TableColumn("Working Tree", value: \.status)
+            .width(min: 100, ideal: 120)
+        TableColumn("Upstream", value: \.divergence)
+            .width(min: 80, ideal: 100)
+    }
+
     var body: some View {
-        Table(rows.filter { $0.primary == primary }.sorted(using: sort), selection: $selection, sortOrder: $sort) {
-            TableColumn(primary ? "Repository" : "Checkout", value: \.displayName) { row in
-                Text(row.displayName)
-                    .lineLimit(1)
-                    .truncationMode(.head)
-                    .help(row.path)
+        let visible = rows.filter { $0.primary == primary }.sorted(using: sort)
+        Group {
+            if primary {
+                Table(visible, selection: $selection, sortOrder: $sort) {
+                    columns
+                    TableColumn("Last Commit", value: \Checkout.commitSortDate) { (row: Checkout) in
+                        Text(row.commitDateLabel).monospacedDigit()
+                            .help(row.lastCommit?.formatted() ?? "No commit date")
+                    }
+                    .width(min: 110, ideal: 125)
+                }
+            } else {
+                Table(visible, selection: $selection, sortOrder: $sort) { columns }
             }
-            .width(min: 225, ideal: 360)
-            TableColumn("Branch", value: \.branch)
-                .width(min: 90, ideal: 150)
-            TableColumn("Commit", value: \.commit) { Text($0.commit).monospaced() }
-                .width(min: 75, ideal: 95)
-            TableColumn("Working Tree", value: \.status)
-                .width(min: 100, ideal: 120)
-            TableColumn("Upstream", value: \.divergence)
-                .width(min: 80, ideal: 100)
         }
         .contextMenu(forSelectionType: String.self) { ids in
             if let url = checkoutURL(for: ids) {
